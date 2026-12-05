@@ -1,0 +1,101 @@
+{
+  "profile": {
+    "code": "5186",
+    "name": "ニッタ",
+    "sector33Name": "ゴム製品",
+    "sector33Code": "3350",
+    "sector17Code": "6",
+    "marketSegment": "プライム",
+    "scaleCategory": "TOPIX Small 2",
+    "updatedAt": "2026-12-04T17:01:40.018Z",
+    "snapshots": [
+      {
+        "id": "static-5186",
+        "snapshotAt": "2026-12-04T17:01:40.018Z",
+        "marketCap": 181058922000,
+        "netCash": null,
+        "netCashRatio": null,
+        "cashNeutralPer": null,
+        "per": 43.56566939364774,
+        "pbr": 1.0690646189818258
+      }
+    ]
+  },
+  "history": [
+    {
+      "id": "static-5186-2026-1Q",
+      "code": "5186",
+      "fiscalYear": 2026,
+      "typeOfCurrentPeriod": "1Q",
+      "disclosedDate": "2026-08-07T00:00:00.000Z",
+      "periodEndDate": "2026-06-30T00:00:00.000Z",
+      "netSales": 24364000000,
+      "operatingProfit": 2012000000,
+      "ordinaryProfit": 4979000000,
+      "profit": 4156000000,
+      "totalAssets": 196869000000,
+      "equity": 169362000000,
+      "cashAndEquivalents": null,
+      "sharesOutstanding": 27433170
+    }
+  ],
+  "strategies": {
+    "kiyohara": {
+      "score": 0,
+      "components": {
+        "ncrScore": 0,
+        "cnperScore": 0,
+        "sizeBonus": -10
+      },
+      "reason": "NCR=null, CNPER=null, 大型株ペナルティ → 対象外"
+    },
+    "graham": {
+      "score": 12,
+      "components": {
+        "grahamProductScore": 0,
+        "pbrScore": 12,
+        "perScore": 0,
+        "ncrBonus": 0
+      },
+      "reason": "PBR×PER=46.6, PBR=1.07, PER=43.6 → 対象外"
+    },
+    "buffett": {
+      "score": 0,
+      "components": {
+        "roeScore": 0,
+        "qualityBonus": 0,
+        "valuationPenalty": 0
+      },
+      "reason": "ROE=2.5%, PBR=1.07 → 対象外"
+    },
+    "lynch": {
+      "score": 0,
+      "components": {
+        "perScore": 0,
+        "sizeBonus": 0,
+        "pbrPenalty": 0
+      },
+      "reason": "PER=43.6, 時価総額1811億 → 対象外"
+    },
+    "dividend": {
+      "score": 5,
+      "components": {
+        "earningsYieldScore": 5,
+        "stabilityBonus": 0,
+        "pbrPenalty": 0
+      },
+      "reason": "益回り2.30%, NCR=null, PBR=1.07 → 対象外"
+    },
+    "composite": {
+      "score": 3,
+      "components": {
+        "kiyohara": 0,
+        "graham": 12,
+        "buffett": 0,
+        "lynch": 0,
+        "dividend": 5
+      },
+      "reason": "総合(均等加重): 清原流:0, グレアム流:12, バフェット流:0, リンチ流:0, 配当・インカム流:5"
+    }
+  }
+}

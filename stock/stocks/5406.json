@@ -1,0 +1,101 @@
+{
+  "profile": {
+    "code": "5406",
+    "name": "神戸製鋼所",
+    "sector33Name": "鉄鋼",
+    "sector33Code": "3450",
+    "sector17Code": "7",
+    "marketSegment": "プライム",
+    "scaleCategory": "TOPIX Mid400",
+    "updatedAt": "2026-12-04T17:01:40.018Z",
+    "snapshots": [
+      {
+        "id": "static-5406",
+        "snapshotAt": "2026-12-04T17:01:40.018Z",
+        "marketCap": 798104367154,
+        "netCash": null,
+        "netCashRatio": null,
+        "cashNeutralPer": null,
+        "per": 65.42375335306173,
+        "pbr": 0.602293371453971
+      }
+    ]
+  },
+  "history": [
+    {
+      "id": "static-5406-2026-1Q",
+      "code": "5406",
+      "fiscalYear": 2026,
+      "typeOfCurrentPeriod": "1Q",
+      "disclosedDate": "2026-08-05T00:00:00.000Z",
+      "periodEndDate": "2026-06-30T00:00:00.000Z",
+      "netSales": 578349000000,
+      "operatingProfit": 20412000000,
+      "ordinaryProfit": 22663000000,
+      "profit": 12199000000,
+      "totalAssets": 2830153000000,
+      "equity": 1325109000000,
+      "cashAndEquivalents": null,
+      "sharesOutstanding": 394905674
+    }
+  ],
+  "strategies": {
+    "kiyohara": {
+      "score": 0,
+      "components": {
+        "ncrScore": 0,
+        "cnperScore": 0,
+        "sizeBonus": -10
+      },
+      "reason": "NCR=null, CNPER=null, 大型株ペナルティ → 対象外"
+    },
+    "graham": {
+      "score": 36,
+      "components": {
+        "grahamProductScore": 16,
+        "pbrScore": 20,
+        "perScore": 0,
+        "ncrBonus": 0
+      },
+      "reason": "PBR×PER=39.4, PBR=0.60, PER=65.4 → 様子見"
+    },
+    "buffett": {
+      "score": 0,
+      "components": {
+        "roeScore": 0,
+        "qualityBonus": 0,
+        "valuationPenalty": 0
+      },
+      "reason": "ROE=0.9%, PBR=0.60 → 対象外"
+    },
+    "lynch": {
+      "score": 0,
+      "components": {
+        "perScore": 0,
+        "sizeBonus": 0,
+        "pbrPenalty": 0
+      },
+      "reason": "PER=65.4, 時価総額7981億 → 対象外"
+    },
+    "dividend": {
+      "score": 5,
+      "components": {
+        "earningsYieldScore": 5,
+        "stabilityBonus": 0,
+        "pbrPenalty": 0
+      },
+      "reason": "益回り1.53%, NCR=null, PBR=0.60 → 対象外"
+    },
+    "composite": {
+      "score": 8,
+      "components": {
+        "kiyohara": 0,
+        "graham": 36,
+        "buffett": 0,
+        "lynch": 0,
+        "dividend": 5
+      },
+      "reason": "総合(均等加重): 清原流:0, グレアム流:36, バフェット流:0, リンチ流:0, 配当・インカム流:5"
+    }
+  }
+}

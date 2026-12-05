@@ -1,0 +1,117 @@
+{
+  "profile": {
+    "code": "9692",
+    "name": "シーイーシー",
+    "sector33Name": "情報･通信業",
+    "sector33Code": "5250",
+    "sector17Code": "10",
+    "marketSegment": "プライム",
+    "scaleCategory": "TOPIX Small 1",
+    "updatedAt": "2026-12-04T17:01:40.018Z",
+    "snapshots": [
+      {
+        "id": "static-9692",
+        "snapshotAt": "2026-12-04T17:01:40.018Z",
+        "marketCap": 64567778184,
+        "netCash": null,
+        "netCashRatio": null,
+        "cashNeutralPer": null,
+        "per": 22.39603821852237,
+        "pbr": 1.5003898820467538
+      }
+    ]
+  },
+  "history": [
+    {
+      "id": "static-9692-2026-2Q",
+      "code": "9692",
+      "fiscalYear": 2026,
+      "typeOfCurrentPeriod": "2Q",
+      "disclosedDate": "2026-09-10T00:00:00.000Z",
+      "periodEndDate": "2026-07-31T00:00:00.000Z",
+      "netSales": 35080000000,
+      "operatingProfit": 4160000000,
+      "ordinaryProfit": 4234000000,
+      "profit": 2883000000,
+      "totalAssets": 62159000000,
+      "equity": 43034000000,
+      "cashAndEquivalents": 26405000000,
+      "sharesOutstanding": 30658964
+    },
+    {
+      "id": "static-9692-2026-1Q",
+      "code": "9692",
+      "fiscalYear": 2026,
+      "typeOfCurrentPeriod": "1Q",
+      "disclosedDate": "2026-06-11T00:00:00.000Z",
+      "periodEndDate": "2026-04-30T00:00:00.000Z",
+      "netSales": 16794000000,
+      "operatingProfit": 2315000000,
+      "ordinaryProfit": 2336000000,
+      "profit": 1591000000,
+      "totalAssets": 62031000000,
+      "equity": 42642000000,
+      "cashAndEquivalents": null,
+      "sharesOutstanding": 31210464
+    }
+  ],
+  "strategies": {
+    "kiyohara": {
+      "score": 0,
+      "components": {
+        "ncrScore": 0,
+        "cnperScore": 0,
+        "sizeBonus": -10
+      },
+      "reason": "NCR=null, CNPER=null, 大型株ペナルティ → 対象外"
+    },
+    "graham": {
+      "score": 24,
+      "components": {
+        "grahamProductScore": 19,
+        "pbrScore": 5,
+        "perScore": 0,
+        "ncrBonus": 0
+      },
+      "reason": "PBR×PER=33.6, PBR=1.50, PER=22.4 → 対象外"
+    },
+    "buffett": {
+      "score": 10,
+      "components": {
+        "roeScore": 10,
+        "qualityBonus": 0,
+        "valuationPenalty": 0
+      },
+      "reason": "ROE=6.7%, PBR=1.50 → 対象外"
+    },
+    "lynch": {
+      "score": 8,
+      "components": {
+        "perScore": 8,
+        "sizeBonus": 0,
+        "pbrPenalty": 0
+      },
+      "reason": "PER=22.4, 時価総額646億 → 対象外"
+    },
+    "dividend": {
+      "score": 18,
+      "components": {
+        "earningsYieldScore": 18,
+        "stabilityBonus": 0,
+        "pbrPenalty": 0
+      },
+      "reason": "益回り4.47%, NCR=null, PBR=1.50 → 対象外"
+    },
+    "composite": {
+      "score": 12,
+      "components": {
+        "kiyohara": 0,
+        "graham": 24,
+        "buffett": 10,
+        "lynch": 8,
+        "dividend": 18
+      },
+      "reason": "総合(均等加重): 清原流:0, グレアム流:24, バフェット流:10, リンチ流:8, 配当・インカム流:18"
+    }
+  }
+}

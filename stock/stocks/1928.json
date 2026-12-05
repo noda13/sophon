@@ -1,0 +1,117 @@
+{
+  "profile": {
+    "code": "1928",
+    "name": "積水ハウス",
+    "sector33Name": "建設業",
+    "sector33Code": "2050",
+    "sector17Code": "3",
+    "marketSegment": "プライム",
+    "scaleCategory": "TOPIX Large70",
+    "updatedAt": "2026-12-04T17:01:40.018Z",
+    "snapshots": [
+      {
+        "id": "static-1928",
+        "snapshotAt": "2026-12-04T17:01:40.018Z",
+        "marketCap": 2179283850927,
+        "netCash": null,
+        "netCashRatio": null,
+        "cashNeutralPer": null,
+        "per": 17.42688180952876,
+        "pbr": 0.9462837260950103
+      }
+    ]
+  },
+  "history": [
+    {
+      "id": "static-1928-2026-2Q",
+      "code": "1928",
+      "fiscalYear": 2026,
+      "typeOfCurrentPeriod": "2Q",
+      "disclosedDate": "2026-09-10T00:00:00.000Z",
+      "periodEndDate": "2026-07-31T00:00:00.000Z",
+      "netSales": 1965644000000,
+      "operatingProfit": 180370000000,
+      "ordinaryProfit": 169081000000,
+      "profit": 125053000000,
+      "totalAssets": 5115320000000,
+      "equity": 2302992000000,
+      "cashAndEquivalents": null,
+      "sharesOutstanding": 648403407
+    },
+    {
+      "id": "static-1928-2026-1Q",
+      "code": "1928",
+      "fiscalYear": 2026,
+      "typeOfCurrentPeriod": "1Q",
+      "disclosedDate": "2026-06-04T00:00:00.000Z",
+      "periodEndDate": "2026-04-30T00:00:00.000Z",
+      "netSales": 908878000000,
+      "operatingProfit": 76104000000,
+      "ordinaryProfit": 72495000000,
+      "profit": 58479000000,
+      "totalAssets": 4958306000000,
+      "equity": 2210279000000,
+      "cashAndEquivalents": null,
+      "sharesOutstanding": 648238209
+    }
+  ],
+  "strategies": {
+    "kiyohara": {
+      "score": 0,
+      "components": {
+        "ncrScore": 0,
+        "cnperScore": 0,
+        "sizeBonus": -10
+      },
+      "reason": "NCR=null, CNPER=null, 大型株ペナルティ → 対象外"
+    },
+    "graham": {
+      "score": 63,
+      "components": {
+        "grahamProductScore": 38,
+        "pbrScore": 20,
+        "perScore": 5,
+        "ncrBonus": 0
+      },
+      "reason": "PBR×PER=16.5, PBR=0.95, PER=17.4 → 買い候補"
+    },
+    "buffett": {
+      "score": 10,
+      "components": {
+        "roeScore": 10,
+        "qualityBonus": 0,
+        "valuationPenalty": 0
+      },
+      "reason": "ROE=5.4%, PBR=0.95 → 対象外"
+    },
+    "lynch": {
+      "score": 22,
+      "components": {
+        "perScore": 22,
+        "sizeBonus": 0,
+        "pbrPenalty": 0
+      },
+      "reason": "PER=17.4, 時価総額21793億 → 対象外"
+    },
+    "dividend": {
+      "score": 35,
+      "components": {
+        "earningsYieldScore": 35,
+        "stabilityBonus": 0,
+        "pbrPenalty": 0
+      },
+      "reason": "益回り5.74%, NCR=null, PBR=0.95 → 様子見"
+    },
+    "composite": {
+      "score": 26,
+      "components": {
+        "kiyohara": 0,
+        "graham": 63,
+        "buffett": 10,
+        "lynch": 22,
+        "dividend": 35
+      },
+      "reason": "総合(均等加重): 清原流:0, グレアム流:63, バフェット流:10, リンチ流:22, 配当・インカム流:35"
+    }
+  }
+}
