@@ -1,0 +1,101 @@
+{
+  "profile": {
+    "code": "3236",
+    "name": "プロパスト",
+    "sector33Name": "不動産業",
+    "sector33Code": "8050",
+    "sector17Code": "17",
+    "marketSegment": "スタンダード",
+    "scaleCategory": "-",
+    "updatedAt": "2026-12-12T01:32:49.065Z",
+    "snapshots": [
+      {
+        "id": "static-3236",
+        "snapshotAt": "2026-12-12T01:32:49.065Z",
+        "marketCap": 9365945845,
+        "netCash": null,
+        "netCashRatio": null,
+        "cashNeutralPer": null,
+        "per": 4.984537437466738,
+        "pbr": 0.5471721589647719
+      }
+    ]
+  },
+  "history": [
+    {
+      "id": "static-3236-2026-FY",
+      "code": "3236",
+      "fiscalYear": 2026,
+      "typeOfCurrentPeriod": "FY",
+      "disclosedDate": "2026-07-13T00:00:00.000Z",
+      "periodEndDate": "2026-05-31T00:00:00.000Z",
+      "netSales": 29465000000,
+      "operatingProfit": 3247000000,
+      "ordinaryProfit": 3056000000,
+      "profit": 1879000000,
+      "totalAssets": 46809000000,
+      "equity": 17117000000,
+      "cashAndEquivalents": 11548000000,
+      "sharesOutstanding": 33095215
+    }
+  ],
+  "strategies": {
+    "kiyohara": {
+      "score": 3,
+      "components": {
+        "ncrScore": 0,
+        "cnperScore": 0,
+        "sizeBonus": 3
+      },
+      "reason": "NCR=null, CNPER=null, 94億円 → 対象外"
+    },
+    "graham": {
+      "score": 95,
+      "components": {
+        "grahamProductScore": 50,
+        "pbrScore": 20,
+        "perScore": 25,
+        "ncrBonus": 0
+      },
+      "reason": "PBR×PER=2.7, PBR=0.55, PER=5.0 → 強い買い候補"
+    },
+    "buffett": {
+      "score": 25,
+      "components": {
+        "roeScore": 25,
+        "qualityBonus": 0,
+        "valuationPenalty": 0
+      },
+      "reason": "ROE=11.0%, PBR=0.55 → 様子見"
+    },
+    "lynch": {
+      "score": 70,
+      "components": {
+        "perScore": 60,
+        "sizeBonus": 10,
+        "pbrPenalty": 0
+      },
+      "reason": "PER=5.0, 時価総額94億 → 有望候補"
+    },
+    "dividend": {
+      "score": 60,
+      "components": {
+        "earningsYieldScore": 60,
+        "stabilityBonus": 0,
+        "pbrPenalty": 0
+      },
+      "reason": "益回り20.06%, NCR=null, PBR=0.55 → 良好"
+    },
+    "composite": {
+      "score": 51,
+      "components": {
+        "kiyohara": 3,
+        "graham": 95,
+        "buffett": 25,
+        "lynch": 70,
+        "dividend": 60
+      },
+      "reason": "総合(均等加重): 清原流:3, グレアム流:95, バフェット流:25, リンチ流:70, 配当・インカム流:60"
+    }
+  }
+}

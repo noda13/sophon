@@ -1,0 +1,101 @@
+{
+  "profile": {
+    "code": "8119",
+    "name": "三栄コーポレーション",
+    "sector33Name": "卸売業",
+    "sector33Code": "6050",
+    "sector17Code": "13",
+    "marketSegment": "スタンダード",
+    "scaleCategory": "-",
+    "updatedAt": "2026-12-12T01:32:49.065Z",
+    "snapshots": [
+      {
+        "id": "static-8119",
+        "snapshotAt": "2026-12-12T01:32:49.065Z",
+        "marketCap": 7540850142,
+        "netCash": null,
+        "netCashRatio": null,
+        "cashNeutralPer": null,
+        "per": 396.88684957894736,
+        "pbr": 0.5015530523445294
+      }
+    ]
+  },
+  "history": [
+    {
+      "id": "static-8119-2026-1Q",
+      "code": "8119",
+      "fiscalYear": 2026,
+      "typeOfCurrentPeriod": "1Q",
+      "disclosedDate": "2026-07-31T00:00:00.000Z",
+      "periodEndDate": "2026-06-30T00:00:00.000Z",
+      "netSales": 8838000000,
+      "operatingProfit": 93000000,
+      "ordinaryProfit": 130000000,
+      "profit": 19000000,
+      "totalAssets": 22898000000,
+      "equity": 15035000000,
+      "cashAndEquivalents": null,
+      "sharesOutstanding": 9557478
+    }
+  ],
+  "strategies": {
+    "kiyohara": {
+      "score": 3,
+      "components": {
+        "ncrScore": 0,
+        "cnperScore": 0,
+        "sizeBonus": 3
+      },
+      "reason": "NCR=null, CNPER=null, 75億円 → 対象外"
+    },
+    "graham": {
+      "score": 20,
+      "components": {
+        "grahamProductScore": 0,
+        "pbrScore": 20,
+        "perScore": 0,
+        "ncrBonus": 0
+      },
+      "reason": "PBR×PER=199.1, PBR=0.50, PER=396.9 → 対象外"
+    },
+    "buffett": {
+      "score": 0,
+      "components": {
+        "roeScore": 0,
+        "qualityBonus": 0,
+        "valuationPenalty": 0
+      },
+      "reason": "ROE=0.1%, PBR=0.50 → 対象外"
+    },
+    "lynch": {
+      "score": 10,
+      "components": {
+        "perScore": 0,
+        "sizeBonus": 10,
+        "pbrPenalty": 0
+      },
+      "reason": "PER=396.9, 時価総額75億 → 対象外"
+    },
+    "dividend": {
+      "score": 5,
+      "components": {
+        "earningsYieldScore": 5,
+        "stabilityBonus": 0,
+        "pbrPenalty": 0
+      },
+      "reason": "益回り0.25%, NCR=null, PBR=0.50 → 対象外"
+    },
+    "composite": {
+      "score": 8,
+      "components": {
+        "kiyohara": 3,
+        "graham": 20,
+        "buffett": 0,
+        "lynch": 10,
+        "dividend": 5
+      },
+      "reason": "総合(均等加重): 清原流:3, グレアム流:20, バフェット流:0, リンチ流:10, 配当・インカム流:5"
+    }
+  }
+}

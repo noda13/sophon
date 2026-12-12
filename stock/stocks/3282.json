@@ -1,0 +1,101 @@
+{
+  "profile": {
+    "code": "3282",
+    "name": "コンフォリア・レジデンシャル投資法人",
+    "sector33Name": "その他",
+    "sector33Code": "9999",
+    "sector17Code": "99",
+    "marketSegment": "その他",
+    "scaleCategory": "-",
+    "updatedAt": "2026-12-12T01:32:49.065Z",
+    "snapshots": [
+      {
+        "id": "static-3282",
+        "snapshotAt": "2026-12-12T01:32:49.065Z",
+        "marketCap": 224085499500,
+        "netCash": null,
+        "netCashRatio": null,
+        "cashNeutralPer": null,
+        "per": 42.52903767318277,
+        "pbr": 1.385398889012538
+      }
+    ]
+  },
+  "history": [
+    {
+      "id": "static-3282-2026-FY",
+      "code": "3282",
+      "fiscalYear": 2026,
+      "typeOfCurrentPeriod": "FY",
+      "disclosedDate": "2026-09-14T00:00:00.000Z",
+      "periodEndDate": "2026-07-31T00:00:00.000Z",
+      "netSales": 12975000000,
+      "operatingProfit": 6405000000,
+      "ordinaryProfit": 5278000000,
+      "profit": 5269000000,
+      "totalAssets": 356406000000,
+      "equity": 161748000000,
+      "cashAndEquivalents": 17562000000,
+      "sharesOutstanding": 2331795
+    }
+  ],
+  "strategies": {
+    "kiyohara": {
+      "score": 0,
+      "components": {
+        "ncrScore": 0,
+        "cnperScore": 0,
+        "sizeBonus": -10
+      },
+      "reason": "NCR=null, CNPER=null, 大型株ペナルティ → 対象外"
+    },
+    "graham": {
+      "score": 12,
+      "components": {
+        "grahamProductScore": 0,
+        "pbrScore": 12,
+        "perScore": 0,
+        "ncrBonus": 0
+      },
+      "reason": "PBR×PER=58.9, PBR=1.39, PER=42.5 → 対象外"
+    },
+    "buffett": {
+      "score": 0,
+      "components": {
+        "roeScore": 0,
+        "qualityBonus": 0,
+        "valuationPenalty": 0
+      },
+      "reason": "ROE=3.3%, PBR=1.39 → 対象外"
+    },
+    "lynch": {
+      "score": 0,
+      "components": {
+        "perScore": 0,
+        "sizeBonus": 0,
+        "pbrPenalty": 0
+      },
+      "reason": "PER=42.5, 時価総額2241億 → 対象外"
+    },
+    "dividend": {
+      "score": 5,
+      "components": {
+        "earningsYieldScore": 5,
+        "stabilityBonus": 0,
+        "pbrPenalty": 0
+      },
+      "reason": "益回り2.35%, NCR=null, PBR=1.39 → 対象外"
+    },
+    "composite": {
+      "score": 3,
+      "components": {
+        "kiyohara": 0,
+        "graham": 12,
+        "buffett": 0,
+        "lynch": 0,
+        "dividend": 5
+      },
+      "reason": "総合(均等加重): 清原流:0, グレアム流:12, バフェット流:0, リンチ流:0, 配当・インカム流:5"
+    }
+  }
+}

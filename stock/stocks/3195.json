@@ -1,0 +1,117 @@
+{
+  "profile": {
+    "code": "3195",
+    "name": "ジェネレーションパス",
+    "sector33Name": "小売業",
+    "sector33Code": "6100",
+    "sector17Code": "14",
+    "marketSegment": "スタンダード",
+    "scaleCategory": "-",
+    "updatedAt": "2026-12-12T01:32:49.065Z",
+    "snapshots": [
+      {
+        "id": "static-3195",
+        "snapshotAt": "2026-12-12T01:32:49.065Z",
+        "marketCap": 3739775642,
+        "netCash": null,
+        "netCashRatio": null,
+        "cashNeutralPer": null,
+        "per": 66.78170789285714,
+        "pbr": 1.804911024131274
+      }
+    ]
+  },
+  "history": [
+    {
+      "id": "static-3195-2026-3Q",
+      "code": "3195",
+      "fiscalYear": 2026,
+      "typeOfCurrentPeriod": "3Q",
+      "disclosedDate": "2026-09-14T00:00:00.000Z",
+      "periodEndDate": "2026-07-31T00:00:00.000Z",
+      "netSales": 15852000000,
+      "operatingProfit": 170000000,
+      "ordinaryProfit": 144000000,
+      "profit": 56000000,
+      "totalAssets": 7183000000,
+      "equity": 2072000000,
+      "cashAndEquivalents": null,
+      "sharesOutstanding": 8165449
+    },
+    {
+      "id": "static-3195-2026-2Q",
+      "code": "3195",
+      "fiscalYear": 2026,
+      "typeOfCurrentPeriod": "2Q",
+      "disclosedDate": "2026-06-15T00:00:00.000Z",
+      "periodEndDate": "2026-04-30T00:00:00.000Z",
+      "netSales": 9655000000,
+      "operatingProfit": 153000000,
+      "ordinaryProfit": 146000000,
+      "profit": 119000000,
+      "totalAssets": 6249000000,
+      "equity": 2101000000,
+      "cashAndEquivalents": 1262297000,
+      "sharesOutstanding": 8165449
+    }
+  ],
+  "strategies": {
+    "kiyohara": {
+      "score": 5,
+      "components": {
+        "ncrScore": 0,
+        "cnperScore": 0,
+        "sizeBonus": 5
+      },
+      "reason": "NCR=null, CNPER=null, 37億円 → 対象外"
+    },
+    "graham": {
+      "score": 5,
+      "components": {
+        "grahamProductScore": 0,
+        "pbrScore": 5,
+        "perScore": 0,
+        "ncrBonus": 0
+      },
+      "reason": "PBR×PER=120.5, PBR=1.80, PER=66.8 → 対象外"
+    },
+    "buffett": {
+      "score": 0,
+      "components": {
+        "roeScore": 0,
+        "qualityBonus": 0,
+        "valuationPenalty": 0
+      },
+      "reason": "ROE=2.7%, PBR=1.80 → 対象外"
+    },
+    "lynch": {
+      "score": 10,
+      "components": {
+        "perScore": 0,
+        "sizeBonus": 10,
+        "pbrPenalty": 0
+      },
+      "reason": "PER=66.8, 時価総額37億 → 対象外"
+    },
+    "dividend": {
+      "score": 5,
+      "components": {
+        "earningsYieldScore": 5,
+        "stabilityBonus": 0,
+        "pbrPenalty": 0
+      },
+      "reason": "益回り1.50%, NCR=null, PBR=1.80 → 対象外"
+    },
+    "composite": {
+      "score": 5,
+      "components": {
+        "kiyohara": 5,
+        "graham": 5,
+        "buffett": 0,
+        "lynch": 10,
+        "dividend": 5
+      },
+      "reason": "総合(均等加重): 清原流:5, グレアム流:5, バフェット流:0, リンチ流:10, 配当・インカム流:5"
+    }
+  }
+}

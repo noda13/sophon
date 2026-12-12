@@ -1,0 +1,101 @@
+{
+  "profile": {
+    "code": "9365",
+    "name": "トレーディア",
+    "sector33Name": "倉庫･運輸関連業",
+    "sector33Code": "5200",
+    "sector17Code": "12",
+    "marketSegment": "スタンダード",
+    "scaleCategory": "-",
+    "updatedAt": "2026-12-12T01:32:49.065Z",
+    "snapshots": [
+      {
+        "id": "static-9365",
+        "snapshotAt": "2026-12-12T01:32:49.065Z",
+        "marketCap": 2433724340,
+        "netCash": null,
+        "netCashRatio": null,
+        "cashNeutralPer": null,
+        "per": 15.70144735483871,
+        "pbr": 0.3838681924290221
+      }
+    ]
+  },
+  "history": [
+    {
+      "id": "static-9365-2026-1Q",
+      "code": "9365",
+      "fiscalYear": 2026,
+      "typeOfCurrentPeriod": "1Q",
+      "disclosedDate": "2026-08-13T00:00:00.000Z",
+      "periodEndDate": "2026-06-30T00:00:00.000Z",
+      "netSales": 4242000000,
+      "operatingProfit": 53000000,
+      "ordinaryProfit": 214000000,
+      "profit": 155000000,
+      "totalAssets": 13846000000,
+      "equity": 6340000000,
+      "cashAndEquivalents": null,
+      "sharesOutstanding": 1466099
+    }
+  ],
+  "strategies": {
+    "kiyohara": {
+      "score": 5,
+      "components": {
+        "ncrScore": 0,
+        "cnperScore": 0,
+        "sizeBonus": 5
+      },
+      "reason": "NCR=null, CNPER=null, 24億円 → 対象外"
+    },
+    "graham": {
+      "score": 80,
+      "components": {
+        "grahamProductScore": 50,
+        "pbrScore": 25,
+        "perScore": 5,
+        "ncrBonus": 0
+      },
+      "reason": "PBR×PER=6.0, PBR=0.38, PER=15.7 → 強い買い候補"
+    },
+    "buffett": {
+      "score": 0,
+      "components": {
+        "roeScore": 0,
+        "qualityBonus": 0,
+        "valuationPenalty": 0
+      },
+      "reason": "ROE=2.4%, PBR=0.38 → 対象外"
+    },
+    "lynch": {
+      "score": 37,
+      "components": {
+        "perScore": 22,
+        "sizeBonus": 15,
+        "pbrPenalty": 0
+      },
+      "reason": "PER=15.7, 時価総額24億 → 様子見"
+    },
+    "dividend": {
+      "score": 35,
+      "components": {
+        "earningsYieldScore": 35,
+        "stabilityBonus": 0,
+        "pbrPenalty": 0
+      },
+      "reason": "益回り6.37%, NCR=null, PBR=0.38 → 様子見"
+    },
+    "composite": {
+      "score": 31,
+      "components": {
+        "kiyohara": 5,
+        "graham": 80,
+        "buffett": 0,
+        "lynch": 37,
+        "dividend": 35
+      },
+      "reason": "総合(均等加重): 清原流:5, グレアム流:80, バフェット流:0, リンチ流:37, 配当・インカム流:35"
+    }
+  }
+}
