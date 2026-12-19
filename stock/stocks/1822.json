@@ -1,0 +1,101 @@
+{
+  "profile": {
+    "code": "1822",
+    "name": "大豊建設",
+    "sector33Name": "建設業",
+    "sector33Code": "2050",
+    "sector17Code": "3",
+    "marketSegment": "スタンダード",
+    "scaleCategory": "TOPIX Small 2",
+    "updatedAt": "2026-12-18T15:01:51.294Z",
+    "snapshots": [
+      {
+        "id": "static-1822",
+        "snapshotAt": "2026-12-18T15:01:51.294Z",
+        "marketCap": 71723322475,
+        "netCash": null,
+        "netCashRatio": null,
+        "cashNeutralPer": null,
+        "per": 381.50703444148934,
+        "pbr": 1.015709667700456
+      }
+    ]
+  },
+  "history": [
+    {
+      "id": "static-1822-2026-1Q",
+      "code": "1822",
+      "fiscalYear": 2026,
+      "typeOfCurrentPeriod": "1Q",
+      "disclosedDate": "2026-08-07T00:00:00.000Z",
+      "periodEndDate": "2026-06-30T00:00:00.000Z",
+      "netSales": 34674000000,
+      "operatingProfit": 1011000000,
+      "ordinaryProfit": 774000000,
+      "profit": 188000000,
+      "totalAssets": 153745000000,
+      "equity": 70614000000,
+      "cashAndEquivalents": null,
+      "sharesOutstanding": 84281225
+    }
+  ],
+  "strategies": {
+    "kiyohara": {
+      "score": 0,
+      "components": {
+        "ncrScore": 0,
+        "cnperScore": 0,
+        "sizeBonus": -10
+      },
+      "reason": "NCR=null, CNPER=null, 大型株ペナルティ → 対象外"
+    },
+    "graham": {
+      "score": 12,
+      "components": {
+        "grahamProductScore": 0,
+        "pbrScore": 12,
+        "perScore": 0,
+        "ncrBonus": 0
+      },
+      "reason": "PBR×PER=387.5, PBR=1.02, PER=381.5 → 対象外"
+    },
+    "buffett": {
+      "score": 0,
+      "components": {
+        "roeScore": 0,
+        "qualityBonus": 0,
+        "valuationPenalty": 0
+      },
+      "reason": "ROE=0.3%, PBR=1.02 → 対象外"
+    },
+    "lynch": {
+      "score": 0,
+      "components": {
+        "perScore": 0,
+        "sizeBonus": 0,
+        "pbrPenalty": 0
+      },
+      "reason": "PER=381.5, 時価総額717億 → 対象外"
+    },
+    "dividend": {
+      "score": 5,
+      "components": {
+        "earningsYieldScore": 5,
+        "stabilityBonus": 0,
+        "pbrPenalty": 0
+      },
+      "reason": "益回り0.26%, NCR=null, PBR=1.02 → 対象外"
+    },
+    "composite": {
+      "score": 3,
+      "components": {
+        "kiyohara": 0,
+        "graham": 12,
+        "buffett": 0,
+        "lynch": 0,
+        "dividend": 5
+      },
+      "reason": "総合(均等加重): 清原流:0, グレアム流:12, バフェット流:0, リンチ流:0, 配当・インカム流:5"
+    }
+  }
+}
