@@ -1,4 +1,5 @@
 import pRetry from 'p-retry';
+import type { Adjustment } from '../../../shared/schema/stock';
 
 const DEFAULT_BASE_URL = 'https://api.jquants.com/v2';
 const MS_PER_DAY = 24 * 3_600_000;
@@ -126,6 +127,11 @@ export function normalizeCode(rawCode: string): string {
   return rawCode.slice(0, 4);
 }
 
+function parseAdjFactor(item: Row): number {
+  const adj = parseNum(item['AdjFactor'] ?? item['AdjustmentFactor']);
+  return adj !== null && Number.isFinite(adj) && adj > 0 ? adj : 1;
+}
+
 function isRetryable(error: Error): boolean {
   if (error instanceof JQuantsHttpError) return error.status === 429 || error.status >= 500;
   return error instanceof TypeError || error.name === 'TimeoutError';
@@ -164,7 +170,7 @@ function formatDate(d: Date): string {
   return `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`;
 }
 
-function isWeekend(d: Date): boolean {
+export function isWeekend(d: Date): boolean {
   return d.getUTCDay() === 0 || d.getUTCDay() === 6;
 }
 
@@ -212,6 +218,7 @@ export interface JQuantsClient {
   listStocks(): Promise<StockInfo[]>;
   fetchPrices(date: Date): Promise<Map<string, PriceRaw>>;
   fetchStatementsOn(date: Date): Promise<StatementRaw[]>;
+  fetchAdjustments(date: Date): Promise<Adjustment[]>;
 }
 
 interface Endpoint {
@@ -368,11 +375,19 @@ export function createJQuantsClient(opts: JQuantsOptions): JQuantsClient {
         const dateStr = item['Date'] as string | undefined;
         if (!close || !dateStr) continue;
         const code = normalizeCode(String(item['Code'] ?? ''));
-        const adj = parseNum(item['AdjFactor'] ?? item['AdjustmentFactor']);
-        const adjFactor = adj !== null && Number.isFinite(adj) && adj > 0 ? adj : 1;
-        prices.set(code, { code, date: parseDate(dateStr), close, adjFactor });
+        prices.set(code, { code, date: parseDate(dateStr), close, adjFactor: parseAdjFactor(item) });
       }
       return prices;
+    },
+
+    // Unlike fetchPrices this keeps rows without a close: a stock may not trade on its ex-rights date.
+    async fetchAdjustments(date) {
+      const items = await getPaginated('/equities/bars/daily', { date: formatDate(date) });
+      return items.flatMap((item) => {
+        const factor = parseAdjFactor(item);
+        if (factor === 1) return [];
+        return [{ code: normalizeCode(String(item['Code'] ?? '')), date: formatIsoDate(date), factor }];
+      });
     },
 
     async fetchStatementsOn(date) {

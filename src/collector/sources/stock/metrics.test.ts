@@ -111,6 +111,26 @@ describe('buildStockMetrics / buildStockDetail', () => {
       ...over,
     });
 
+  it.each([
+    { name: 'doubles the shares after a 1:2 split', date: '2025-10-01', factor: 0.5, marketCap: 2000 },
+    { name: 'shrinks the shares after a 5:1 reverse split', date: '2025-10-01', factor: 5, marketCap: 200 },
+    { name: 'applies a split on the price date', date: '2026-03-06', factor: 0.5, marketCap: 2000 },
+    { name: 'ignores a split on the period end', date: '2025-03-31', factor: 0.5, marketCap: 1000 },
+    { name: 'ignores a split before the period end', date: '2025-01-06', factor: 0.5, marketCap: 1000 },
+    { name: 'ignores a split after the price date', date: '2026-03-09', factor: 0.5, marketCap: 1000 },
+  ])('$name', ({ date, factor, marketCap }) => {
+    const adjustments = [{ code: '1301', date, factor }];
+    expect(buildStockMetrics(info, [stmt({})], price, adjustments)?.marketCap).toBe(marketCap);
+    const detail = buildStockDetail(info, [stmt({})], price, {}, new Date('2026-06-01T00:00:00Z'), adjustments);
+    expect(detail.profile.snapshots[0]?.marketCap).toBe(marketCap);
+  });
+
+  it('adjusts from the period end of the statement that supplied the share count', () => {
+    const statements = [stmt({}), half(2025, 30, { sharesOutstanding: null })];
+    const adjustments = [{ code: '1301', date: '2025-06-02', factor: 0.5 }];
+    expect(buildStockMetrics(info, statements, price, adjustments)?.marketCap).toBe(2000);
+  });
+
   it('annualizes the latest quarter and takes the balance sheet from the newest statement', () => {
     const statements = [
       stmt({}),

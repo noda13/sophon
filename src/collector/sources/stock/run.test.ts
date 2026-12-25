@@ -117,6 +117,38 @@ describe('stock source run', () => {
     expect(existsSync(join(dir, 'meta.json'))).toBe(false);
   });
 
+  it('persists splits and applies them to the market cap', async () => {
+    mockApi();
+    server.use(
+      http.get(`${BASE}/equities/bars/daily`, ({ request }) =>
+        new URL(request.url).searchParams.get('date') === '20260302'
+          ? HttpResponse.json({ data: [{ Code: '13010', Date: '2026-03-02', C: 1000, AdjFactor: 0.5 }] })
+          : undefined,
+      ),
+    );
+
+    const result = await run(ctx(env));
+
+    expect(result.errors).toEqual([]);
+    expect(readJson('adjustments.json').entries).toEqual([{ code: '1301', date: '2026-03-02', factor: 0.5 }]);
+    expect(StocksFileSchema.parse(readJson('stocks.json')).find((s) => s.code === '1301')?.marketCap).toBe(2_000_000_000);
+  });
+
+  it('writes the data and reports a day whose adjustments could not be fetched', async () => {
+    mockApi();
+    server.use(
+      http.get(`${BASE}/equities/bars/daily`, ({ request }) =>
+        new URL(request.url).searchParams.get('date') === '20260302' ? new HttpResponse('nope', { status: 400 }) : undefined,
+      ),
+    );
+
+    const result = await run(ctx(env));
+
+    expect(result.errors).toEqual([expect.stringMatching(/adjustments for 2026-03-02: .*HTTP 400/)]);
+    expect(readJson('adjustments.json').dates).not.toContain('2026-03-02');
+    expect(StocksFileSchema.parse(readJson('stocks.json'))).toHaveLength(2);
+  });
+
   it('writes the data but forces failure when profit or equity is missing for too many stocks', async () => {
     mockApi();
     server.use(

@@ -200,6 +200,20 @@ describe('fetchPrices and fetchStatementsOn', () => {
   });
 });
 
+describe('fetchAdjustments', () => {
+  it('keeps only rows with a factor other than 1, including rows without a close', async () => {
+    server.use(
+      http.get(`${BASE}/equities/bars/daily`, () =>
+        HttpResponse.json({ data: [{ Code: '13010', C: 1000, AdjFactor: 1 }, { Code: '72030', C: null, AdjFactor: 0.5 }] }),
+      ),
+    );
+
+    const rows = await client().fetchAdjustments(new Date('2026-03-09'));
+
+    expect(rows).toEqual([{ code: '7203', date: '2026-03-09', factor: 0.5 }]);
+  });
+});
+
 describe('fetchMarketData', () => {
   const now = new Date('2026-06-01T00:00:00Z');
   const bars = (date: string) => HttpResponse.json({ data: [{ Code: '72030', Date: date, C: 100 }] });
