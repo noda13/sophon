@@ -93,7 +93,7 @@ describe('buildStockMetrics / buildStockDetail', () => {
     sharesOutstanding: 10,
     ...over,
   });
-  const price = { code: '1301', date: new Date('2026-03-06T00:00:00Z'), close: 100 };
+  const price = { code: '1301', date: new Date('2026-03-06T00:00:00Z'), close: 100, adjFactor: 1 };
 
   it('prefers the latest FY statement for the balance sheet even when a newer quarter exists', () => {
     const m = buildStockMetrics(

@@ -1,4 +1,5 @@
 import {
+  PerformanceFileSchema,
   RankingFileSchema,
   StockDetailSchema,
   type StrategyId,
@@ -12,5 +13,6 @@ export const stockQueryOptions = {
   strategies: () => sourceQueryOptions('stock', 'strategies.json', StrategiesFileSchema),
   ranking: (strategy: StrategyId) => sourceQueryOptions('stock', `ranking-${strategy}.json`, RankingFileSchema),
   detail: (code: string) => sourceQueryOptions('stock', `stocks/${encodeURIComponent(code)}.json`, StockDetailSchema),
+  performance: () => sourceQueryOptions('stock', 'performance.json', PerformanceFileSchema),
   meta: () => sourceQueryOptions('stock', 'meta.json', AnyMetaSchema),
 };

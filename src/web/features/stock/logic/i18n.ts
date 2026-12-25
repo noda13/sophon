@@ -46,6 +46,13 @@ const ja = {
   chartProfit: '利益',
   chartCash: '現預金',
   chartEquity: '純資産',
+
+  performanceTitle: '戦略の成績推移',
+  performanceAccumulating: '成績データを蓄積中です（日次で更新されます）',
+  performanceBenchmark: '全銘柄平均',
+  performanceLatest: '最新の騰落率',
+  performanceNote:
+    '株価は無料プランの都合で約 12 週間遅れています。指数は最初の収集日を 100 として数えます。各戦略は上位 20 銘柄を等ウェイトで保有し、価格日ごとに入れ替えた場合の指数です。過去の成績は将来の成果を保証しません。',
 } as const;
 
 export type MessageKey = keyof typeof ja;
