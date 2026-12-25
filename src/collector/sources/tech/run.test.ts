@@ -9,6 +9,7 @@ import {
   DigestIndexSchema,
   DigestSchema,
   EolFileSchema,
+  KevFileSchema,
   type Article,
   type Digest,
 } from '../../../shared/schema/tech';
@@ -17,6 +18,7 @@ import { LLM_DISABLED_ERROR } from '../../core/llm';
 import type { RunContext } from '../../core/source';
 import type { TechFeed } from './feeds';
 import { runSources } from '../../run-sources';
+import { KEV_URL } from './kev';
 import { runTech, source } from './run';
 
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
@@ -36,6 +38,7 @@ const fast = {
   eolProducts,
   fetchOptions: { minRetryDelayMs: 1, retries: 0 },
   eolOptions: { minRetryDelayMs: 1, retries: 0 },
+  kevOptions: { minRetryDelayMs: 1, retries: 0 },
   batchIntervalMs: 0,
 };
 
@@ -88,6 +91,16 @@ const digestReply = () =>
     ],
   });
 
+const kevEntry = (cveID: string, dateAdded: string) => ({
+  cveID,
+  vendorProject: 'Acme',
+  product: 'Widget',
+  vulnerabilityName: 'Widget RCE',
+  dateAdded,
+  dueDate: '2026-11-30',
+  knownRansomwareCampaignUse: 'Known',
+});
+
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterAll(() => server.close());
@@ -124,6 +137,7 @@ beforeEach(() => {
       HttpResponse.json([{ cycle: '24', eol: '2028-04-30', latest: '24.1.0' }]),
     ),
     http.get('https://endoflife.date/api/go.json', () => new HttpResponse(null, { status: 503 })),
+    http.get(KEV_URL, () => HttpResponse.json({ vulnerabilities: [kevEntry('CVE-2026-1111', '2026-11-05')] })),
   );
 });
 afterEach(() => {
@@ -178,7 +192,7 @@ describe('runTech without an LLM key', () => {
     expect(articles.every((a) => a.summaryJa === '' && a.importance === '中')).toBe(true);
     expect(articles.find((a) => a.source === 'feed-b')!.category).toBe('security');
     expect(readJson(dir, 'eol.json', EolFileSchema, [])).toHaveLength(1);
-    expect(readdirSync(dir).sort()).toEqual(['articles.json', 'eol.json']);
+    expect(readdirSync(dir).sort()).toEqual(['articles.json', 'eol.json', 'kev.json']);
   });
 
   it('keeps earlier summaries and the previous digest, and does not duplicate known articles', async () => {
@@ -206,6 +220,51 @@ describe('runTech without an LLM key', () => {
   it('refuses to overwrite an articles.json with an unexpected shape', async () => {
     writeFileSync(join(dir, 'articles.json'), JSON.stringify([{ id: 1 }]));
     await expect(runTech(ctx(), fast)).rejects.toThrow(/unexpected shape/);
+  });
+});
+
+describe('runTech KEV', () => {
+  const withCveArticle = () =>
+    server.use(
+      http.get('https://feeds.test/b.xml', () =>
+        xml(rss([['Gamma cve-2026-1111', 'https://e.com/gamma', 'Fri, 06 Nov 2026 08:00:00 GMT']])),
+      ),
+    );
+  const gamma = () => readArticles().find((a) => a.source === 'feed-b')!;
+
+  it('writes kev.json and pins matching articles to 高 even after summarizing', async () => {
+    withCveArticle();
+    server.use(
+      http.post(GROQ_URL, async ({ request }) => {
+        const body = (await request.json()) as GroqBody;
+        if (isDigestRequest(body)) return digestReply();
+        const n = userText(body).split('\n').length;
+        return groqReply({
+          results: Array.from({ length: n }, (_, index) => ({ index, summaryJa: '要約', category: 'security', importance: '低' })),
+        });
+      }),
+    );
+
+    const result = await runTech(ctx(llmEnv), fast);
+
+    expect(result.counts).toMatchObject({ kev: 1, kevArticles: 1 });
+    expect(gamma()).toMatchObject({ cves: ['CVE-2026-1111'], kev: true, importance: '高', summaryJa: '要約' });
+    expect(readArticles().filter((a) => a.importance === '低')).toHaveLength(2);
+    expect(readJson(dir, 'kev.json', KevFileSchema, [])).toMatchObject([{ cve: 'CVE-2026-1111', ransomware: true }]);
+  });
+
+  it('keeps the previous kev.json, matches against it and reports the error when the fetch fails', async () => {
+    await runTech(ctx(), fast);
+    const before = readJson(dir, 'kev.json', KevFileSchema, []);
+    withCveArticle();
+    rmSync(join(dir, 'articles.json'));
+    server.use(http.get(KEV_URL, () => new HttpResponse(null, { status: 503 })));
+
+    const result = await runTech(ctx(), fast);
+
+    expect(result.errors).toContain('KEV failed: HTTP 503');
+    expect(readJson(dir, 'kev.json', KevFileSchema, [])).toEqual(before);
+    expect(gamma()).toMatchObject({ kev: true, importance: '高' });
   });
 });
 

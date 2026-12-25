@@ -3,7 +3,7 @@ name: Collect data
 on:
   schedule:
     - cron: '17 8 * * 1-5' # stock（平日）
-    - cron: '17 21 * * *' # tech
+    - cron: '17 17 * * *' # tech
     - cron: '17 22 * * *' # issue
     - cron: '17 0 * * *' # econ
   workflow_dispatch:
@@ -44,7 +44,7 @@ jobs:
         run: |
           case "$SCHEDULE" in
             '17 8 * * 1-5') sources=stock ;;
-            '17 21 * * *') sources=tech ;;
+            '17 17 * * *') sources=tech ;;
             '17 22 * * *') sources=issue ;;
             '17 0 * * *') sources=econ ;;
             *)

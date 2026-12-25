@@ -9,8 +9,10 @@ import {
   buildDigest,
   DIGEST_MAX_CANDIDATES,
   DIGEST_SECURITY_RESERVED,
+  filterFreshForDigest,
   listDigestDates,
   rankByImportance,
+  readFeaturedUrls,
   selectDigestCandidates,
 } from './digest';
 import { DIGEST_SYSTEM, DigestDraftSchema } from './prompts';
@@ -116,14 +118,48 @@ describe('selectDigestCandidates security reservation', () => {
   });
 });
 
+describe('digest candidate filter', () => {
+  const now = new Date('2026-11-07T17:17:00.000Z');
+
+  it('drops articles older than 7 days and those already featured', () => {
+    const all = [
+      article('new', { publishedAt: '2026-11-07T00:00:00.000Z' }),
+      article('old', { publishedAt: '2026-10-31T00:00:00.000Z' }),
+      article('seen', { publishedAt: '2026-11-07T00:00:00.000Z' }),
+    ];
+    expect(filterFreshForDigest(all, now, new Set(['https://e.com/seen'])).map((a) => a.id)).toEqual(['new']);
+  });
+
+  it('reads URLs from the previous three JST days, not today or older ones', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'digest-'));
+    try {
+      mkdirSync(join(dir, 'digest'));
+      for (const date of ['2026-11-08', '2026-11-07', '2026-11-05', '2026-11-04']) {
+        writeFileSync(
+          join(dir, `digest/${date}.json`),
+          JSON.stringify({
+            date,
+            generatedAt: now.toISOString(),
+            overviewJa: '',
+            sections: [{ category: 'ai', highlights: [{ title: '', summaryJa: '', url: `https://e.com/${date}` }] }],
+          }),
+        );
+      }
+      expect([...readFeaturedUrls(dir, now)]).toEqual(['https://e.com/2026-11-07', 'https://e.com/2026-11-05']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('assembleDigest', () => {
   const now = new Date('2026-11-07T23:30:00.000Z');
   const candidates = [0, 1, 2, 3, 4, 5, 6].map((i) => article(`a${i}`, { summaryJa: `要約${i}` }));
   const picks = (...indexes: number[]) => indexes.map((index) => ({ index }));
 
-  it('stamps date and generatedAt from now', () => {
+  it('stamps the JST date and generatedAt from now', () => {
     const d = assembleDigest({ overviewJa: '概要', sections: [] }, candidates, now);
-    expect(d).toEqual({ date: '2026-11-07', generatedAt: now.toISOString(), overviewJa: '概要', sections: [] });
+    expect(d).toEqual({ date: '2026-11-08', generatedAt: now.toISOString(), overviewJa: '概要', sections: [] });
   });
 
   it('takes title, summaryJa and url from the candidate, not from the LLM', () => {
