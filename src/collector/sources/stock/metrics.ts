@@ -1,5 +1,5 @@
-import type { FinancialStatement, StockDetail, StockMetrics, StrategyScore } from '../../../shared/schema/stock';
-import type { PriceRaw, StatementRaw, StockInfo } from './jquants';
+import type { Adjustment, FinancialStatement, StockDetail, StockMetrics, StrategyScore } from '../../../shared/schema/stock';
+import { formatIsoDate, type PriceRaw, type StatementRaw, type StockInfo } from './jquants';
 
 export interface MetricInputs {
   marketCap: number;
@@ -109,15 +109,27 @@ export function annualProfit(statements: StatementRaw[]): number | null {
   return lastFy.profit + latest.profit - previous.profit;
 }
 
-type BalanceField = 'currentAssets' | 'totalAssets' | 'equity' | 'sharesOutstanding';
+type BalanceField = 'currentAssets' | 'totalAssets' | 'equity';
 
 function newestValue(sorted: StatementRaw[], field: BalanceField): number | null {
   return sorted.find((s) => s[field] !== null)?.[field] ?? null;
 }
 
-function valuate(info: StockInfo, statements: StatementRaw[], price: PriceRaw) {
+// Restates a share count as of periodEnd to the price date. adjFactor is a price multiplier
+// (0.5 for a 1:2 split), so the share count is divided by it.
+function adjustShares(shares: number, adjustments: Adjustment[], periodEnd: Date, priceDate: Date): number {
+  const from = formatIsoDate(periodEnd);
+  const to = formatIsoDate(priceDate);
+  return adjustments.reduce((n, a) => (a.date > from && a.date <= to ? n / a.factor : n), shares);
+}
+
+function valuate(info: StockInfo, statements: StatementRaw[], price: PriceRaw, adjustments: Adjustment[]) {
   const sorted = [...statements].sort(byPeriodDesc);
-  const marketCap = computeMarketCap(newestValue(sorted, 'sharesOutstanding') ?? info.sharesOutstanding, price.close);
+  const reported = sorted.find((s) => s.sharesOutstanding !== null);
+  const shares = reported
+    ? adjustShares(reported.sharesOutstanding as number, adjustments, reported.periodEndDate, price.date)
+    : info.sharesOutstanding;
+  const marketCap = computeMarketCap(shares, price.close);
   if (!(marketCap > 0)) return null;
 
   const equity = newestValue(sorted, 'equity');
@@ -137,10 +149,11 @@ export function buildStockMetrics(
   info: StockInfo,
   statements: StatementRaw[],
   price: PriceRaw | undefined,
+  adjustments: Adjustment[] = [],
 ): StockMetrics | null {
   if (statements.length === 0 || !price) return null;
 
-  const m = valuate(info, statements, price);
+  const m = valuate(info, statements, price, adjustments);
   if (!m) return null;
   return {
     code: info.code,
@@ -183,9 +196,10 @@ export function buildStockDetail(
   price: PriceRaw | undefined,
   scores: Record<string, StrategyScore>,
   now: Date,
+  adjustments: Adjustment[] = [],
 ): StockDetail {
   const history = [...statements].sort(byDisclosedDesc).slice(0, HISTORY_LENGTH);
-  const m = price ? valuate(info, statements, price) : null;
+  const m = price ? valuate(info, statements, price, adjustments) : null;
   const at = now.toISOString();
 
   return {
