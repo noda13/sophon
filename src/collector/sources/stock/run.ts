@@ -106,9 +106,13 @@ export async function run(ctx: RunContext): Promise<RunResult> {
     files[`ranking-${strategy.meta.id}.json`] = jsonFile(RankingFileSchema, rows);
   }
 
+  const prevFile = readJson(ctx.dir, 'performance.json', PerformanceFileSchema.nullable(), null);
+  const prevState = readJson(ctx.dir, 'performance-state.json', PerformanceStateSchema.nullable(), null);
+  // 無効な戦略の picks が残る記録は誤った利益計算による選定なので、連鎖させず基準 100 から記録し直す
+  const stale = Object.keys(prevState?.picks ?? {}).some((id) => !active.some((s) => s.meta.id === id));
   const performance = updatePerformance({
-    prevFile: readJson(ctx.dir, 'performance.json', PerformanceFileSchema.nullable(), null),
-    prevState: readJson(ctx.dir, 'performance-state.json', PerformanceStateSchema.nullable(), null),
+    prevFile: stale ? null : prevFile,
+    prevState: stale ? null : prevState,
     rankings,
     prices: market.prices,
     priceDate: market.priceDate,

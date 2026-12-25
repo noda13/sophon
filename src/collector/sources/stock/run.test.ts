@@ -158,6 +158,25 @@ describe('stock source run', () => {
     expect(readFileSync(join(dir, 'performance.json'), 'utf-8')).toBe(before);
   });
 
+  it.each([
+    { name: 'replaces records that still have an inactive strategy', inactive: true, index: 100 },
+    { name: 'keeps records without inactive strategies', inactive: false, index: 150 },
+  ])('$name', async ({ inactive, index }) => {
+    mockApi();
+    await run(ctx(env));
+    const file = readJson('performance.json');
+    file.benchmark[0].index = 150;
+    writeFileSync(join(dir, 'performance.json'), JSON.stringify(file));
+    const state = readJson('performance-state.json');
+    if (inactive) state.picks.kiyohara = state.picks.graham;
+    writeFileSync(join(dir, 'performance-state.json'), JSON.stringify(state));
+
+    await run(ctx(env));
+
+    expect(readJson('performance.json').benchmark).toEqual([{ date: '2026-03-09', index }]);
+    expect(readJson('performance-state.json').picks).not.toHaveProperty('kiyohara');
+  });
+
   it('throws without writing when the previous performance file is corrupt', async () => {
     mockApi();
     writeFileSync(join(dir, 'performance.json'), '{not json');
