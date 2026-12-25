@@ -1,7 +1,7 @@
 import type { EolItem } from '../../../../shared/schema/tech';
 import { Card } from '../../../ui/Card';
 import { EmptyState } from '../../../ui/EmptyState';
-import { type EolTone, eolStatus, formatEolDate } from '../logic/eol';
+import { type EolTone, eolStatus, formatEolDate, groupEol } from '../logic/eol';
 
 const CARD_TONE: Record<EolTone, string> = {
   unknown: 'border-border bg-surface-raised',
@@ -19,31 +19,60 @@ const BADGE_TONE: Record<EolTone, string> = {
   safe: 'border-success/40 text-success',
 };
 
-export function EolPanel({ items }: { items: readonly EolItem[] }) {
+function EolList({ items }: { items: readonly EolItem[] }) {
+  return (
+    <ul className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-3">
+      {items.map((item) => {
+        const { tone, label } = eolStatus(item.daysLeft);
+        return (
+          <li key={`${item.product}-${item.cycle}`} className={`min-w-0 rounded-lg border px-3 py-3 ${CARD_TONE[tone]}`}>
+            <div className="truncate text-sm font-semibold text-fg">{item.product}</div>
+            <div className="mb-2 break-words text-xs text-fg-muted">
+              {item.cycle}
+              {item.latest && <span className="ml-1 text-fg-subtle">({item.latest})</span>}
+            </div>
+            <div className="mb-2 text-xs text-fg-subtle">EOL: {formatEolDate(item.eol)}</div>
+            <span className={`rounded border px-2 py-0.5 text-xs font-medium ${BADGE_TONE[tone]}`}>{label}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export function EolPanel({ items, today = new Date() }: { items: readonly EolItem[]; today?: Date }) {
+  const { upcoming, ended, later } = groupEol(items, today);
   return (
     <Card title="EOL / サポート期限">
       {items.length === 0 ? (
         <EmptyState title="EOL 情報がありません" />
       ) : (
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-3">
-          {items.map((item) => {
-            const { tone, label } = eolStatus(item.daysLeft);
-            return (
-              <li
-                key={`${item.product}-${item.cycle}`}
-                className={`rounded-lg border px-4 py-3 ${CARD_TONE[tone]}`}
-              >
-                <div className="truncate text-sm font-semibold text-fg">{item.product}</div>
-                <div className="mb-2 text-xs text-fg-muted">
-                  {item.cycle}
-                  {item.latest && <span className="ml-1 text-fg-subtle">({item.latest})</span>}
-                </div>
-                <div className="mb-2 text-xs text-fg-subtle">EOL: {formatEolDate(item.eol)}</div>
-                <span className={`rounded border px-2 py-0.5 text-xs font-medium ${BADGE_TONE[tone]}`}>{label}</span>
-              </li>
-            );
-          })}
-        </ul>
+        <div className="space-y-4">
+          <section aria-label="180日以内に終了">
+            <h3 className="mb-2 text-xs font-medium text-fg-muted">180日以内に終了</h3>
+            {upcoming.length > 0 ? (
+              <EolList items={upcoming} />
+            ) : (
+              <p className="text-sm text-fg-subtle">該当する版はありません</p>
+            )}
+          </section>
+          {ended.length > 0 && (
+            <section aria-label="直近180日に終了">
+              <h3 className="mb-2 text-xs font-medium text-fg-muted">直近180日に終了</h3>
+              <EolList items={ended} />
+            </section>
+          )}
+          {later.length > 0 && (
+            <details>
+              <summary className="cursor-pointer text-sm text-fg-muted hover:text-fg">
+                181日以降・期限未定（{later.length} 件）
+              </summary>
+              <div className="mt-3">
+                <EolList items={later} />
+              </div>
+            </details>
+          )}
+        </div>
       )}
     </Card>
   );

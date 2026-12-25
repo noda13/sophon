@@ -22,7 +22,7 @@ export function ArticleCard({ article }: { article: Article }) {
           {formatPublishedAt(article.publishedAt)}
         </time>
       </div>
-      <h3 className="mb-1.5 text-sm font-semibold leading-snug text-fg">
+      <h3 className="mb-1.5 break-words text-sm font-semibold leading-snug text-fg">
         {href === null ? (
           article.originalTitle
         ) : (
@@ -31,8 +31,20 @@ export function ArticleCard({ article }: { article: Article }) {
           </a>
         )}
       </h3>
-      <p className="mb-3 text-xs leading-relaxed text-fg-muted">{article.summaryJa}</p>
-      <CategoryBadge category={article.category} />
+      <p className="mb-3 break-words text-xs leading-relaxed text-fg-muted">{article.summaryJa}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <CategoryBadge category={article.category} />
+        {article.kev && (
+          <span className="rounded border border-danger/40 bg-danger-muted px-2 py-0.5 text-xs font-medium text-danger">
+            悪用確認済み
+          </span>
+        )}
+        {article.cves?.map((cve) => (
+          <span key={cve} className="rounded border border-border bg-surface-overlay px-2 py-0.5 text-xs text-fg-muted">
+            {cve}
+          </span>
+        ))}
+      </div>
     </article>
   );
 }

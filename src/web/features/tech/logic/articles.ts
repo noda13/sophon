@@ -2,6 +2,7 @@ import type { Article, TechCategory } from '../../../../shared/schema/tech';
 
 export interface ArticleFilter {
   category?: TechCategory;
+  importance?: Article['importance'];
   q?: string;
 }
 
@@ -13,11 +14,12 @@ export interface Page<T> {
 }
 
 // 要約のない記事は本文の手がかりがなく、カテゴリも仮置きなので一覧に出さない
-export function filterArticles(articles: readonly Article[], { category, q }: ArticleFilter): Article[] {
+export function filterArticles(articles: readonly Article[], { category, importance, q }: ArticleFilter): Article[] {
   const needle = q?.trim().toLowerCase();
   return articles.filter((a) => {
     if (a.summaryJa.length === 0) return false;
     if (category && a.category !== category) return false;
+    if (importance && a.importance !== importance) return false;
     if (!needle) return true;
     return [a.originalTitle, a.summaryJa, a.source].some((text) => text.toLowerCase().includes(needle));
   });
