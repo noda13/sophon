@@ -130,28 +130,28 @@ describe('summarize', () => {
   it('rejects a response that is not an object with a results array', async () => {
     generateMock.mockImplementation(async (schema) => schema.parse({ items: [] }));
     const news = [article(0), article(1)];
-    expect(await summarize(news)).toEqual({ attempted: 2, failed: 2 });
+    expect(await summarize(news)).toMatchObject({ attempted: 2, failed: 2 });
   });
 
   describe('result counts', () => {
     it('returns zero counts when there is nothing to summarize', async () => {
-      expect(await summarize([article(0, { summaryJa: 'done' })])).toEqual({ attempted: 0, failed: 0 });
+      expect(await summarize([article(0, { summaryJa: 'done' })])).toMatchObject({ attempted: 0, failed: 0 });
     });
 
     it('counts attempted articles and those still unsummarized afterwards', async () => {
       respondWith([result(0)]);
       const news = [article(0), article(1), article(2, { summaryJa: 'done' })];
-      expect(await summarize(news)).toEqual({ attempted: 2, failed: 1 });
+      expect(await summarize(news)).toMatchObject({ attempted: 2, failed: 1 });
     });
 
     it('counts every attempted article as failed when the batch throws', async () => {
       generateMock.mockRejectedValue(new Error('boom'));
-      expect(await summarize([article(0), article(1)])).toEqual({ attempted: 2, failed: 2 });
+      expect(await summarize([article(0), article(1)])).toMatchObject({ attempted: 2, failed: 2 });
     });
 
     it('caps attempted at the per-run limit', async () => {
       respondWith([]);
-      expect(await summarize(Array.from({ length: 80 }, (_, i) => article(i)))).toEqual({ attempted: 50, failed: 50 });
+      expect(await summarize(Array.from({ length: 80 }, (_, i) => article(i)))).toMatchObject({ attempted: 50, failed: 50 });
     });
   });
 

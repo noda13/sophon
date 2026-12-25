@@ -24,19 +24,16 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  collect:
+  # notify が「実行対象だった source」を知るためのジョブ。collect がタイムアウトや異常終了すると
+  # collect の出力は当てにできないので分けている。
+  plan:
     # 手動実行ではブランチを選べる。main 以外のコードに API キーを渡さず、data も更新させない。
-    # collect が飛ばされれば、publish 以降も実行されない。
+    # plan が飛ばされれば、以降のジョブも実行されない。
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    # source=all の最悪値は stock 40 分 + 他 3 つ × 15 分 = 85 分。
-    # collector の timeout が先に効いて meta.json に failed が残るよう、それより長くする。
-    timeout-minutes: 90
-    permissions:
-      contents: read
+    timeout-minutes: 5
+    permissions: {}
     outputs:
-      failed_sources: ${{ steps.collect.outputs.failed_sources }}
-      collect_outcome: ${{ steps.collect.outcome }}
       sources: ${{ steps.plan.outputs.sources }}
     steps:
       - name: Resolve sources
@@ -61,6 +58,18 @@ jobs:
           if [ "$sources" = all ]; then sources="stock tech issue econ"; fi
           echo "sources=$sources" >> "$GITHUB_OUTPUT"
 
+  collect:
+    needs: plan
+    runs-on: ubuntu-latest
+    # source=all の最悪値は stock 40 分 + 他 3 つ × 15 分 = 85 分。
+    # collector の timeout が先に効いて meta.json に failed が残るよう、それより長くする。
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    outputs:
+      failed_sources: ${{ steps.collect.outputs.failed_sources }}
+      collect_outcome: ${{ steps.collect.outcome }}
+    steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.ref }}
@@ -89,7 +98,7 @@ jobs:
         id: collect
         continue-on-error: true
         env:
-          SOURCES: ${{ steps.plan.outputs.sources }}
+          SOURCES: ${{ needs.plan.outputs.sources }}
           SOPHON_DATA_DIR: data
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -112,7 +121,7 @@ jobs:
 
   # 書き込み権限はこのジョブだけに持たせ、収集コードと API キーのあるジョブから切り離す。
   publish:
-    needs: collect
+    needs: [plan, collect]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -138,7 +147,7 @@ jobs:
         id: commit
         working-directory: data
         env:
-          SOURCES: ${{ needs.collect.outputs.sources }}
+          SOURCES: ${{ needs.plan.outputs.sources }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -167,9 +176,12 @@ jobs:
       pages: write
       id-token: write
 
-  notify-failure:
-    needs: [collect, publish]
-    if: failure() && (needs.collect.result == 'failure' || needs.publish.result == 'failure')
+  # source ごとに失敗の Issue を開き、成功したら閉じる。
+  notify:
+    needs: [plan, collect, publish]
+    # collect のジョブタイムアウトは failure() に含まれないことがあるため、結果は script で判定する。
+    # 手動でキャンセルした実行は通知しない。
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -178,25 +190,61 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      SOURCES: ${{ needs.plan.outputs.sources }}
       FAILED_SOURCES: ${{ needs.collect.outputs.failed_sources }}
+      COLLECT_RESULT: ${{ needs.collect.result }}
+      COLLECT_OUTCOME: ${{ needs.collect.outputs.collect_outcome }}
+      # data の公開まで進んだときだけ true か false になる。
+      PUBLISHED_CHANGED: ${{ needs.publish.outputs.changed }}
     steps:
-      - name: Report failure to issue
+      - name: Update failure issues
         run: |
           now=$(date -u '+%Y-%m-%d %H:%M UTC')
-          failed="${FAILED_SOURCES:-不明（収集前、または data の公開で失敗）}"
-          existing=$(gh issue list --label collect-failure --state open --json number --jq '.[0].number // empty')
-          if [ -n "$existing" ]; then
-            gh issue comment "$existing" --body "再度失敗しました（${now}）。
-          失敗した source: ${failed}
+          # source を特定できない失敗は、実行対象のすべてを失敗とみなす。
+          unknown=
+          if [ "$COLLECT_RESULT" != success ]; then
+            unknown='収集ジョブが完了しなかった'
+          elif [ -z "$PUBLISHED_CHANGED" ]; then
+            unknown='data の公開に失敗した'
+          elif [ "$COLLECT_OUTCOME" != success ] && [ -z "$FAILED_SOURCES" ]; then
+            unknown='収集が source ごとの結果を残さずに終了した'
+          fi
+
+          report() {
+            local source=$1 reason=$2 existing
+            export TITLE="収集ジョブが失敗しました: ${source}"
+            existing=$(gh issue list --label collect-failure --state open --limit 100 --json number,title \
+              --jq '[.[] | select(.title == env.TITLE)][0].number // empty') || return 1
+            if [ -z "$reason" ]; then
+              [ -z "$existing" ] && return 0
+              gh issue close "$existing" --comment "${source} の収集が成功したため閉じます（${now}）。
           実行: ${RUN_URL}"
-          else
-            gh label create collect-failure --description "収集ジョブの失敗" --color D73A4A || true
-            gh issue create \
-              --title "収集ジョブが失敗しました" \
-              --label collect-failure \
-              --body "収集ジョブが失敗しました（${now}）。
-          失敗した source: ${failed}
+            elif [ -n "$existing" ]; then
+              gh issue comment "$existing" --body "再度失敗しました（${now}）。
+          理由: ${reason}
+          実行: ${RUN_URL}"
+            else
+              gh label create collect-failure --description "収集ジョブの失敗" --color D73A4A || true
+              gh issue create \
+                --title "$TITLE" \
+                --label collect-failure \
+                --body "${source} の収集に失敗しました（${now}）。
+          理由: ${reason}
           実行: ${RUN_URL}
 
-          画面の「更新が古い」表示と meta.json の run.errors で状況を確認し、原因が解消したらこの Issue を閉じてください。"
-          fi
+          画面の「更新が古い」表示と meta.json の run.errors で状況を確認してください。${source} の収集が成功すると、この Issue は自動で閉じます。"
+            fi
+          }
+
+          # 1 つの source の Issue 操作に失敗しても、残りの source は処理する。
+          rc=0
+          for source in $SOURCES; do
+            reason=$unknown
+            if [ -z "$reason" ]; then
+              case ",${FAILED_SOURCES}," in
+                *",${source},"*) reason='収集が failed になった' ;;
+              esac
+            fi
+            report "$source" "$reason" || rc=1
+          done
+          exit "$rc"
