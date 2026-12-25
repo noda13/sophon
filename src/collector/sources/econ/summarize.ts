@@ -49,6 +49,8 @@ const ResultEntrySchema = z.object({
 export interface SummarizeResult {
   attempted: number;
   failed: number;
+  batches: number;
+  allBatchesThrew: boolean;
 }
 
 export interface SummarizeOptions {
@@ -62,7 +64,7 @@ export async function summarize(
   config: LlmConfig,
   opts: SummarizeOptions = {},
 ): Promise<SummarizeResult> {
-  const { attempted, failed } = await processInBatches(
+  const result = await processInBatches(
     articles,
     async (batch) => {
       const prompt = batch.map((a, j) => `[${j}] ${a.source}: ${a.originalTitle}`).join('\n');
@@ -105,7 +107,7 @@ export async function summarize(
     },
   );
 
-  return { attempted, failed };
+  return result;
 }
 
 function isSummaryExhausted(a: NewsArticle): boolean {

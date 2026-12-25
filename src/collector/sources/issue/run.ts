@@ -66,6 +66,7 @@ export function createSource(deps: IssueSourceDeps = {}): CollectorSource {
 
       // generateStructured は process.env を読むので、ctx.env から解決した設定を渡す。
       const config = detectProvider(ctx.env);
+      let llmDown = false;
       if (config) {
         const clock = deps.clock ?? Date.now;
         const common = {
@@ -85,6 +86,8 @@ export function createSource(deps: IssueSourceDeps = {}): CollectorSource {
         const ideaRun = await generateIdeas(issues, common);
         counts.ideasGenerated = ideaRun.attempted - ideaRun.failed;
         counts.ideaFailed = ideaRun.failed;
+        // idea 生成は 1 件ずつで対象も少ないため、分類が 1 件でも通った実行は 1 回の失敗で failed にしない。
+        llmDown = classify.allBatchesThrew || (classify.batches === 0 && ideaRun.allBatchesThrew);
         counts.llmDeferred = classify.deferred + ideaRun.deferred;
         if (counts.llmDeferred > 0) errors.push(`LLM budget exceeded: ${counts.llmDeferred} items deferred to next run`);
       } else {
@@ -96,7 +99,7 @@ export function createSource(deps: IssueSourceDeps = {}): CollectorSource {
       counts.ideas = toIdeas(issues).length;
       persist();
 
-      return { counts, errors, forceFailed: !config };
+      return { counts, errors, forceFailed: !config || llmDown };
     },
   };
 }

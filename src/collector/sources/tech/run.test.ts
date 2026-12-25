@@ -16,6 +16,7 @@ import { readJson } from '../../core/io';
 import { LLM_DISABLED_ERROR } from '../../core/llm';
 import type { RunContext } from '../../core/source';
 import type { TechFeed } from './feeds';
+import { runSources } from '../../run-sources';
 import { runTech, source } from './run';
 
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
@@ -264,6 +265,7 @@ describe('runTech with an LLM key', () => {
     expect(result.errors.some((e) => e.startsWith('summarize batch 1 failed'))).toBe(true);
     expect(readArticles().some((a) => 'summaryAttempts' in a)).toBe(false);
     expect(readdirSync(dir)).not.toContain('digest-latest.json');
+    expect(result.forceFailed).toBe(true);
   });
 
   it('counts a failed attempt only for the batch that failed when another batch succeeds', async () => {
@@ -283,6 +285,7 @@ describe('runTech with an LLM key', () => {
     const articles = readArticles();
     expect(articles.filter((a) => a.summaryJa === '')).toHaveLength(10);
     expect(articles.filter((a) => a.summaryJa === '').every((a) => a.summaryAttempts === 1)).toBe(true);
+    expect(result.forceFailed).toBe(false);
   });
 
   it('summarizes security-hint articles first when the per-run limit cuts off newer articles', async () => {
@@ -405,5 +408,35 @@ describe('runTech with an LLM key', () => {
     expect(result.errors.some((e) => e.startsWith('digest failed'))).toBe(true);
     expect(readLatestDigest()).toEqual(prevDigest);
     expect(readArticles().every((a) => a.summaryJa !== '')).toBe(true);
+    expect(result.forceFailed).toBe(false);
+  });
+
+  it('fails the run when nothing needs summarizing and the digest call fails', async () => {
+    server.use(
+      http.post(GROQ_URL, async ({ request }) => {
+        const body = (await request.json()) as GroqBody;
+        return isDigestRequest(body) ? digestReply() : summarizeAll(body);
+      }),
+    );
+    await runTech(ctx(llmEnv), fast);
+    server.use(http.post(GROQ_URL, () => groqError()));
+
+    const result = await runTech(ctx(llmEnv), fast);
+
+    expect(result.forceFailed).toBe(true);
+  });
+
+  it('exits with code 1 and a failed status when the LLM always fails', async () => {
+    server.use(http.post(GROQ_URL, () => groqError()));
+
+    const result = await runSources(['tech'], { tech: async () => ({ id: 'tech', run: (c) => runTech(c, fast) }) }, {
+      root: dir,
+      env: llmEnv,
+      now: () => now,
+      log: () => {},
+    });
+
+    expect(result.exitCode).toBe(1);
+    expect(result.failedSources).toEqual(['tech']);
   });
 });

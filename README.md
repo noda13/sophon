@@ -64,8 +64,18 @@ Node 26 以上と pnpm が要る。
 `site.yml` は `src/web`、`src/shared` などの変更を main に push したときにも単独で動く。
 
 失敗した source があっても、データの公開と配信は行う。
-そのうえでワークフローを失敗にし、`collect-failure` ラベルの Issue を作る。
+そのうえでワークフローを失敗にする。
+
+tech、issue、econ は、LLM を設定していないときに加え、LLM のバッチがすべて失敗したときも収集を失敗扱いにする。
+判定に使うのは tech と econ では記事の要約、issue では分類である。
+判定に使うバッチがない実行では、後段（tech はダイジェスト、issue はアイデア生成、econ はリスク評価）がすべて失敗すると失敗扱いにする。
+一部の失敗は `partial` になる。
+
+notify ジョブは、`collect-failure` ラベルの Issue を source ごとに作る。
 すでに開いている Issue があれば、新しい Issue は作らずコメントを追記する。
+その source の収集が次に成功すると、Issue は自動で閉じる。
+実行対象でなかった source の Issue は変更しない。
+収集ジョブのタイムアウトや data の公開失敗のように source を特定できないときは、実行対象のすべてを失敗とみなす。
 
 ## stock の収集
 

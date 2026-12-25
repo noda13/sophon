@@ -66,6 +66,7 @@ export async function runTech(ctx: RunContext, opts: TechRunOptions = {}): Promi
   counts.summarized = 0;
   counts.summaryFailed = 0;
   counts.digest = 0;
+  let llmDown = false;
 
   if (llm) {
     console.log(`--- LLM (${llm.provider}): Summarize & Classify ---`);
@@ -97,6 +98,7 @@ export async function runTech(ctx: RunContext, opts: TechRunOptions = {}): Promi
     );
     counts.summarized = batch.attempted - batch.failed;
     counts.summaryFailed = batch.failed;
+    llmDown = batch.allBatchesThrew;
 
     console.log(`--- LLM (${llm.provider}): Build Digest ---`);
     try {
@@ -110,6 +112,8 @@ export async function runTech(ctx: RunContext, opts: TechRunOptions = {}): Promi
         console.log('  No summarized articles for digest, skipping');
       }
     } catch (e) {
+      // 要約対象がない実行では、digest の成否だけが LLM の生死を表す。
+      if (batch.batches === 0) llmDown = true;
       errors.push(`digest failed: ${errorMessage(e)}`);
     }
   } else {
@@ -119,7 +123,7 @@ export async function runTech(ctx: RunContext, opts: TechRunOptions = {}): Promi
 
   files['articles.json'] = jsonFile(ArticlesFileSchema, articles);
   writeJsonBatch(dir, files);
-  return { counts, errors, forceFailed: !llm };
+  return { counts, errors, forceFailed: !llm || llmDown };
 }
 
 export const source: CollectorSource = {

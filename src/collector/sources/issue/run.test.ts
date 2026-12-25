@@ -246,6 +246,7 @@ describe('issue source with an LLM key', () => {
     expect(result.errors[0]).toMatch(/^classify batch 1:/);
     const issues = IssuesFileSchema.parse(read('issues.json'));
     expect(issues.every((i) => !i.classifyAttempts && i.classifiedAt === null)).toBe(true);
+    expect(result.forceFailed).toBe(true);
   });
 
   it('stops retrying an issue after 3 failed attempts', async () => {
@@ -287,6 +288,7 @@ describe('issue source with an LLM key', () => {
     expect(issues.filter((i) => i.classifyAttempts === 1)).toHaveLength(10);
     expect(issues.filter((i) => i.classifiedAt !== null)).toHaveLength(8);
     expect(issues.filter((i) => i.classifiedAt !== null).every((i) => !i.classifyAttempts)).toBe(true);
+    expect(result.forceFailed).toBe(false);
   });
 
   it('drops one invalid entry instead of failing the whole batch', async () => {
@@ -351,6 +353,21 @@ describe('issue source with an LLM key', () => {
     const issues = IssuesFileSchema.parse(read('issues.json'));
     expect(issues.filter((i) => i.classifiedAt === null)).toHaveLength(8);
     expect(issues.every((i) => !i.classifyAttempts && !i.ideaAttempts)).toBe(true);
+    expect(result.forceFailed).toBe(false);
+  });
+
+  it('fails the run when every call made within the budget failed and the rest were deferred', async () => {
+    mockFeeds({ perFeed: 2 });
+    let clockMs = 0;
+    const budgeted = createSource({ sleep: async () => {}, llmMaxAttempts: 1, llmBudgetMs: 1_000, clock: () => clockMs });
+    mockLlm(() => {
+      clockMs += 2_000;
+      return new HttpResponse('boom', { status: 500 });
+    });
+    const result = await budgeted.run(ctx(env));
+
+    expect(result.counts.llmDeferred).toBeGreaterThan(0);
+    expect(result.forceFailed).toBe(true);
   });
 
   it('caps the output size of classify and idea calls', async () => {
