@@ -76,6 +76,7 @@ export function useRanking(route: ListSearchRoute<RankingSearch>) {
     isPending: rankingQuery.isPending,
     error: rankingQuery.error,
     snapshotAt: allRows[0]?.snapshotAt ?? null,
+    priceDate: allRows[0]?.priceDate ?? null,
     sectors,
     minCap: search.minCap,
     maxCap: search.maxCap,

@@ -14,7 +14,8 @@ export class KiyoharaStrategy implements InvestmentStrategy {
     displayName: '清原流',
     description:
       'ネットキャッシュ比率とキャッシュニュートラルPERによる小型バリュー・コントラリアン視点',
-    active: true,
+    // J-Quants の無料プランは流動資産を返さず、NetCash を計算できない
+    active: false,
   };
 
   score(m: StockMetrics): StrategyScore {

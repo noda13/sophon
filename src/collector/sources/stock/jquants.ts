@@ -5,10 +5,14 @@ const MS_PER_DAY = 24 * 3_600_000;
 
 // The free tier serves data 12 weeks behind real time and rejects later dates with HTTP 400.
 export const FREE_TIER_LAG_DAYS = 84;
-export const DEFAULT_HISTORY_DAYS = 120;
+export const DEFAULT_HISTORY_DAYS = 500;
 
 // Free tier allows 5 requests/min; J-Quants blocks for ~5 minutes when that is exceeded by a wide margin.
 const DEFAULT_REQUEST_INTERVAL_MS = 13_000;
+// /fins/summary has its own limit of 60 requests/min on every plan.
+const SUMMARY_PATH = '/fins/summary';
+const SUMMARY_REQUEST_INTERVAL_MS = 1_200;
+const MIN_SLOW_INTERVAL_MS = 20_000;
 const SLOW_DURATION_MS = 10 * 60 * 1000;
 const CONSECUTIVE_OK_TO_SPEEDUP = 30;
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -39,6 +43,9 @@ export interface StatementRaw {
   typeOfCurrentPeriod: string;
   disclosedDate: Date;
   periodEndDate: Date;
+  periodStartDate: Date;
+  fiscalYearStartDate: Date;
+  fiscalYearEndDate: Date;
   netSales: number | null;
   operatingProfit: number | null;
   ordinaryProfit: number | null;
@@ -184,13 +191,17 @@ function toStatement(code: string, item: Row): StatementRaw | null {
     typeOfCurrentPeriod: String(item['CurPerType'] ?? item['TypeOfCurrentPeriod'] ?? ''),
     disclosedDate: parseDate((item['DiscDate'] ?? item['DisclosedDate']) as string | undefined),
     periodEndDate,
+    periodStartDate: parseDate((item['CurPerSt'] ?? item['CurrentPeriodStartDate']) as string | undefined),
+    fiscalYearStartDate: parseDate((item['CurFYSt'] ?? item['CurrentFiscalYearStartDate']) as string | undefined),
+    fiscalYearEndDate: parseDate((item['CurFYEn'] ?? item['CurrentFiscalYearEndDate']) as string | undefined),
     netSales: parseNum(item['Sales'] ?? item['NetSales']),
     operatingProfit: parseNum(item['OP'] ?? item['OperatingProfit']),
     ordinaryProfit: parseNum(item['OdP'] ?? item['OrdinaryProfit']),
     profit: parseNum(item['NP'] ?? item['Profit']),
     totalAssets: parseNum(item['TA'] ?? item['TotalAssets']),
     equity: parseNum(item['Eq'] ?? item['Equity']),
-    currentAssets: parseNum(item['CA'] ?? item['CurrentAssets']),
+    // /fins/summary carries no current assets.
+    currentAssets: null,
     cashAndEquivalents: parseNum(item['CashEq'] ?? item['CashAndEquivalents']),
     sharesOutstanding: issued !== null && treasury !== null ? issued - treasury : issued,
   };
@@ -203,10 +214,18 @@ export interface JQuantsClient {
   fetchStatementsOn(date: Date): Promise<StatementRaw[]>;
 }
 
+interface Endpoint {
+  interval: number;
+  slowInterval: number;
+  lastRequestAt: number;
+  slowModeUntil: number;
+  consecutiveOk: number;
+  pacing: Promise<void>;
+}
+
 export function createJQuantsClient(opts: JQuantsOptions): JQuantsClient {
   const baseUrl = opts.baseUrl ?? DEFAULT_BASE_URL;
   const normalInterval = opts.requestIntervalMs ?? DEFAULT_REQUEST_INTERVAL_MS;
-  const slowInterval = Math.max(normalInterval * 2, normalInterval === 0 ? 0 : 20_000);
   const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const rateLimitDelays = opts.rateLimitDelaysMs ?? DEFAULT_RATE_LIMIT_DELAYS_MS;
   const serverErrorDelays = opts.serverErrorDelaysMs ?? DEFAULT_SERVER_ERROR_DELAYS_MS;
@@ -215,22 +234,37 @@ export function createJQuantsClient(opts: JQuantsOptions): JQuantsClient {
   const doFetch = opts.fetch ?? fetch;
   const wait = opts.sleep ?? sleep;
 
-  let lastRequestAt = 0;
-  let slowModeUntil = 0;
-  let consecutiveOk = 0;
   let requestCount = 0;
   let rateLimitWaitedMs = 0;
-  let pacing: Promise<void> = Promise.resolve();
+  const endpoints = new Map<string, Endpoint>();
 
-  const currentInterval = () => (Date.now() < slowModeUntil ? slowInterval : normalInterval);
+  function endpointFor(path: string): Endpoint {
+    let endpoint = endpoints.get(path);
+    if (!endpoint) {
+      const isSummary = path === SUMMARY_PATH;
+      const interval = isSummary && normalInterval > 0 ? SUMMARY_REQUEST_INTERVAL_MS : normalInterval;
+      const slowFloor = isSummary || interval === 0 ? 0 : MIN_SLOW_INTERVAL_MS;
+      endpoint = {
+        interval,
+        slowInterval: Math.max(interval * 2, slowFloor),
+        lastRequestAt: 0,
+        slowModeUntil: 0,
+        consecutiveOk: 0,
+        pacing: Promise.resolve(),
+      };
+      endpoints.set(path, endpoint);
+    }
+    return endpoint;
+  }
 
-  function throttle(): Promise<void> {
-    const next = pacing.then(async () => {
-      const delay = currentInterval() - (Date.now() - lastRequestAt);
+  function throttle(endpoint: Endpoint): Promise<void> {
+    const next = endpoint.pacing.then(async () => {
+      const interval = Date.now() < endpoint.slowModeUntil ? endpoint.slowInterval : endpoint.interval;
+      const delay = interval - (Date.now() - endpoint.lastRequestAt);
       if (delay > 0) await wait(delay, signal);
-      lastRequestAt = Date.now();
+      endpoint.lastRequestAt = Date.now();
     });
-    pacing = next.catch(() => undefined);
+    endpoint.pacing = next.catch(() => undefined);
     return next;
   }
 
@@ -238,11 +272,12 @@ export function createJQuantsClient(opts: JQuantsOptions): JQuantsClient {
     const url = new URL(`${baseUrl}${path}`);
     for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
     const label = `${path}${url.search}`;
+    const endpoint = endpointFor(path);
 
     return pRetry(
       async () => {
         signal?.throwIfAborted();
-        await throttle();
+        await throttle(endpoint);
         requestCount++;
         const timeout = AbortSignal.timeout(timeoutMs);
         const res = await doFetch(url, {
@@ -253,8 +288,8 @@ export function createJQuantsClient(opts: JQuantsOptions): JQuantsClient {
           const body = await res.text().catch(() => '');
           throw new JQuantsHttpError(res.status, label, body, parseRetryAfter(res.headers.get('retry-after')));
         }
-        consecutiveOk++;
-        if (consecutiveOk >= CONSECUTIVE_OK_TO_SPEEDUP) slowModeUntil = 0;
+        endpoint.consecutiveOk++;
+        if (endpoint.consecutiveOk >= CONSECUTIVE_OK_TO_SPEEDUP) endpoint.slowModeUntil = 0;
         return (await res.json()) as Record<string, unknown>;
       },
       {
@@ -268,8 +303,8 @@ export function createJQuantsClient(opts: JQuantsOptions): JQuantsClient {
           const index = attemptNumber - 1;
           let delay: number | undefined;
           if (error instanceof JQuantsHttpError && error.status === 429) {
-            consecutiveOk = 0;
-            slowModeUntil = Date.now() + SLOW_DURATION_MS;
+            endpoint.consecutiveOk = 0;
+            endpoint.slowModeUntil = Date.now() + SLOW_DURATION_MS;
             delay = error.retryAfterMs !== undefined
               ? Math.min(error.retryAfterMs, MAX_RETRY_AFTER_MS)
               : rateLimitDelays[index];
@@ -341,7 +376,7 @@ export function createJQuantsClient(opts: JQuantsOptions): JQuantsClient {
     },
 
     async fetchStatementsOn(date) {
-      const items = await getPaginated('/fins/summary', { date: formatDate(date) });
+      const items = await getPaginated(SUMMARY_PATH, { date: formatDate(date) });
       const out: StatementRaw[] = [];
       for (const item of items) {
         const stmt = toStatement(normalizeCode(String(item['Code'] ?? '')), item);
@@ -363,7 +398,7 @@ export interface FetchMarketDataOptions {
   log?: (line: string) => void;
 }
 
-// A date-based bulk fetch needs ~100 calls instead of one per stock and code (~8000).
+// A date-based bulk fetch needs ~400 calls instead of one per stock and code (~8000).
 // The most recent weekday can be a market holiday with no bars, so up to a week of earlier days is tried.
 export async function fetchMarketData(client: JQuantsClient, opts: FetchMarketDataOptions): Promise<MarketData> {
   const log = opts.log ?? (() => undefined);

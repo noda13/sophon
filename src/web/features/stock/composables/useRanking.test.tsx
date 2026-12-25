@@ -12,7 +12,7 @@ import { useRanking } from './useRanking';
 
 const server = useStockDataServer();
 
-const kiyohara = RankingFileSchema.parse(readLegacyJson('stock', 'ranking-kiyohara.json'));
+const composite = RankingFileSchema.parse(readLegacyJson('stock', 'ranking-composite.json'));
 
 // useListSearch が route に求める形を、URL を介さず state で満たす
 function useHarness(initial: object = {}) {
@@ -47,20 +47,20 @@ describe('useRanking', () => {
     await waitFor(() => expect(result.current.ranking.isPending).toBe(false));
 
     const { ranking } = result.current;
-    expect(ranking.strategy).toBe('kiyohara');
-    expect(ranking.sourceCount).toBe(kiyohara.length);
+    expect(ranking.strategy).toBe('composite');
+    expect(ranking.sourceCount).toBe(composite.length);
     expect(shownRows(ranking)).toHaveLength(50);
     expect(ranking.strategies.length).toBeGreaterThan(1);
-    expect(ranking.strategyMeta?.displayName).toBe('清原流');
+    expect(ranking.strategyMeta?.displayName).toBe('総合スコア');
   });
 
   it('時価総額の下限（億円）で行が減り、順位が振り直される', async () => {
     const { result } = setup({ pageSize: 200 });
     await waitFor(() => expect(result.current.ranking.isPending).toBe(false));
     const threshold = 100;
-    const expected = kiyohara.filter((r) => r.marketCap >= threshold * OKU_YEN).length;
+    const expected = composite.filter((r) => r.marketCap >= threshold * OKU_YEN).length;
     expect(expected).toBeGreaterThan(0);
-    expect(expected).toBeLessThan(kiyohara.length);
+    expect(expected).toBeLessThan(composite.length);
 
     act(() => result.current.ranking.setMinCap(threshold));
 
@@ -77,7 +77,7 @@ describe('useRanking', () => {
     await waitFor(() => expect(result.current.ranking.isPending).toBe(false));
     const sector = result.current.ranking.sectors[0];
     expect(sector).toBeDefined();
-    const withoutSector = kiyohara.filter((r) => r.sector33Name !== sector).length;
+    const withoutSector = composite.filter((r) => r.sector33Name !== sector).length;
 
     act(() => result.current.ranking.setExcludeSectors([sector as string]));
     expect(result.current.ranking.matchedCount).toBe(withoutSector);
@@ -87,7 +87,7 @@ describe('useRanking', () => {
     expect(shownRows(result.current.ranking).every((r) => r.marketCap <= 50 * OKU_YEN)).toBe(true);
 
     act(() => result.current.ranking.resetFilters());
-    expect(result.current.ranking.matchedCount).toBe(kiyohara.length);
+    expect(result.current.ranking.matchedCount).toBe(composite.length);
     expect(result.current.search).toMatchObject({ exclude: undefined, maxCap: undefined });
   });
 
@@ -120,8 +120,12 @@ describe('useRanking', () => {
     const graham = RankingFileSchema.parse(readLegacyJson('stock', 'ranking-graham.json'));
     expect(shownRows(result.current.ranking)[0]?.code).toBe(graham[0]?.code);
 
-    act(() => result.current.ranking.setStrategy('kiyohara'));
+    act(() => result.current.ranking.setStrategy('composite'));
     expect(result.current.search.strategy).toBeUndefined();
+  });
+
+  it('古い URL の清原流は総合として扱う', () => {
+    expect(rankingSearchSchema.parse({ strategy: 'kiyohara' }).strategy).toBe('composite');
   });
 
   it('列の並べ替えは URL の sort と desc で決まる', async () => {
@@ -135,11 +139,11 @@ describe('useRanking', () => {
   it('検索語でコードと銘柄名を絞り込む', async () => {
     const { result } = setup({ pageSize: 200 });
     await waitFor(() => expect(result.current.ranking.isPending).toBe(false));
-    const target = kiyohara[0] as RankingRow;
+    const target = composite[0] as RankingRow;
 
     act(() => result.current.ranking.setQuery(target.code));
     expect(shownRows(result.current.ranking).map((r) => r.code)).toContain(target.code);
-    expect(result.current.ranking.matchedCount).toBeLessThan(kiyohara.length);
+    expect(result.current.ranking.matchedCount).toBeLessThan(composite.length);
     expect(result.current.search.q).toBe(target.code);
   });
 

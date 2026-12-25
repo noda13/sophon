@@ -12,7 +12,7 @@ export class CompositeStrategy implements InvestmentStrategy {
   readonly meta: StrategyMeta = {
     id: 'composite',
     displayName: '総合スコア',
-    description: '清原流・グレアム流・バフェット流・リンチ流・配当流の5視点均等合算',
+    description: 'グレアム流・バフェット流・リンチ流・配当流の 4 視点均等合算',
     active: true,
   };
 

@@ -21,6 +21,7 @@ export function useStockDetail(code: string) {
     isPending: query.isPending,
     error: query.error,
     profile: detail?.profile,
+    priceDate: detail?.priceDate ?? null,
     // collector が書くスナップショットは最新の1件だけ
     latestSnapshot: detail?.profile.snapshots[0],
     points,
