@@ -20,6 +20,7 @@ import { activeStrategies, strategies } from './strategies';
 
 const RANKING_LIMIT = 200;
 const DETAIL_DIR = 'stocks';
+const MAX_NULL_RATIO = 0.3;
 // Codes become file names, so anything outside J-Quants' 4-character alphanumeric form is dropped.
 const CODE_PATTERN = /^[0-9A-Z]{4}$/;
 
@@ -43,6 +44,20 @@ export function removeStaleDetails(dir: string, keep: Set<string>): void {
   for (const name of names) {
     if (name.endsWith('.json') && !keep.has(name)) rmSync(join(dir, DETAIL_DIR, name), { force: true });
   }
+}
+
+function removeInactiveRankings(dir: string): void {
+  for (const { meta } of strategies) {
+    if (!meta.active) rmSync(join(dir, `ranking-${meta.id}.json`), { force: true });
+  }
+}
+
+function qualityErrors(metrics: StockMetrics[]): string[] {
+  return (['profit', 'equity'] as const).flatMap((field) => {
+    const missing = metrics.filter((m) => m[field] === null).length;
+    if (missing <= metrics.length * MAX_NULL_RATIO) return [];
+    return [`${field} is null for ${missing} of ${metrics.length} stocks`];
+  });
 }
 
 export async function run(ctx: RunContext): Promise<RunResult> {
@@ -84,7 +99,9 @@ export async function run(ctx: RunContext): Promise<RunResult> {
   };
   const rankings: Record<string, RankingRow[]> = {};
   for (const strategy of active) {
-    const rows = strategy.rank(allMetrics, { limit: RANKING_LIMIT, now: ctx.now });
+    const rows = strategy
+      .rank(allMetrics, { limit: RANKING_LIMIT, now: ctx.now })
+      .map((row) => ({ ...row, priceDate: market.priceDate }));
     rankings[strategy.meta.id] = rows;
     files[`ranking-${strategy.meta.id}.json`] = jsonFile(RankingFileSchema, rows);
   }
@@ -112,7 +129,7 @@ export async function run(ctx: RunContext): Promise<RunResult> {
     detailFiles.add(name);
     files[`${DETAIL_DIR}/${name}`] = jsonFile(
       StockDetailSchema,
-      buildStockDetail(info, statements, market.prices.get(info.code), scores, ctx.now),
+      { ...buildStockDetail(info, statements, market.prices.get(info.code), scores, ctx.now), priceDate: market.priceDate },
     );
   }
 
@@ -120,6 +137,9 @@ export async function run(ctx: RunContext): Promise<RunResult> {
   writeJsonBatch(ctx.dir, files);
   ctx.signal?.throwIfAborted();
   removeStaleDetails(ctx.dir, detailFiles);
+  removeInactiveRankings(ctx.dir);
+
+  const quality = qualityErrors(allMetrics);
 
   return {
     counts: {
@@ -129,7 +149,8 @@ export async function run(ctx: RunContext): Promise<RunResult> {
       performancePoints: performance?.file.benchmark.length ?? 0,
       apiCalls: market.apiCalls,
     },
-    errors: market.errors,
+    errors: [...market.errors, ...quality],
+    forceFailed: quality.length > 0,
   };
 }
 

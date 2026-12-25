@@ -36,6 +36,7 @@ export const RankingRowSchema = StockMetricsSchema.extend({
   rank: z.number(),
   strategyScore: StrategyScoreSchema,
   snapshotAt: z.string(),
+  priceDate: z.string().nullable().optional(),
 });
 
 export const FinancialStatementSchema = z.object({
@@ -83,6 +84,7 @@ export const StockDetailSchema = z.object({
   profile: StockProfileSchema,
   history: z.array(FinancialStatementSchema),
   strategies: z.record(z.string(), StrategyScoreSchema),
+  priceDate: z.string().nullable().optional(),
 });
 
 export const StrategiesFileSchema = z.array(StrategyMetaSchema);

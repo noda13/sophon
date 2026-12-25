@@ -50,24 +50,87 @@ export function computeMetrics(inputs: MetricInputs): MetricOutputs {
   return { netCash, netCashRatio, cashNeutralPer, per, pbr };
 }
 
+const MS_PER_DAY = 24 * 3_600_000;
+// Wide enough for 52/53-week fiscal years.
+const MIN_FULL_YEAR_DAYS = 350;
+const MAX_FULL_YEAR_DAYS = 380;
+const PERIOD_TOLERANCE_DAYS = 10;
+
 function byDisclosedDesc(a: StatementRaw, b: StatementRaw): number {
   return b.disclosedDate.getTime() - a.disclosedDate.getTime();
 }
 
-// Quarterly reports often lack current assets, so the balance-sheet metrics prefer the latest annual (FY) report.
-function pickLatestStatement(sortedDesc: StatementRaw[]): StatementRaw | undefined {
-  return sortedDesc.find((s) => s.typeOfCurrentPeriod === 'FY') ?? sortedDesc[0];
+// A correction of an old period is disclosed late, so the period end ranks before the disclosure date.
+function byPeriodDesc(a: StatementRaw, b: StatementRaw): number {
+  return b.periodEndDate.getTime() - a.periodEndDate.getTime() || byDisclosedDesc(a, b);
 }
 
-function metricsFor(latest: StatementRaw, marketCap: number): MetricOutputs {
-  return computeMetrics({
+function daysBetween(from: Date, to: Date): number {
+  return (to.getTime() - from.getTime()) / MS_PER_DAY;
+}
+
+function isFullYear(s: StatementRaw): boolean {
+  const days = daysBetween(s.fiscalYearStartDate, s.fiscalYearEndDate);
+  return days >= MIN_FULL_YEAR_DAYS && days <= MAX_FULL_YEAR_DAYS;
+}
+
+function isNear(a: number, b: number): boolean {
+  return Math.abs(a - b) <= PERIOD_TOLERANCE_DAYS;
+}
+
+// Quarterly profit is cumulative from the fiscal-year start, so a trailing twelve months figure is
+// last FY + current cumulative - the same cumulative period of last FY.
+export function annualProfit(statements: StatementRaw[]): number | null {
+  const sorted = [...statements].sort(byPeriodDesc);
+  const latest = sorted[0];
+  if (!latest) return null;
+  if (latest.typeOfCurrentPeriod === 'FY' && isFullYear(latest)) return latest.profit;
+
+  const lastFy = sorted.find(
+    (s) =>
+      s.typeOfCurrentPeriod === 'FY' &&
+      isNear(daysBetween(s.fiscalYearEndDate, latest.fiscalYearStartDate), 0),
+  );
+  if (!lastFy || !isFullYear(lastFy)) return null;
+  if (latest.typeOfCurrentPeriod === 'FY') return lastFy.profit;
+
+  const previous = sorted.find(
+    (s) =>
+      s.typeOfCurrentPeriod === latest.typeOfCurrentPeriod &&
+      isNear(daysBetween(lastFy.fiscalYearStartDate, s.fiscalYearStartDate), 0) &&
+      isNear(
+        daysBetween(s.periodStartDate, s.periodEndDate),
+        daysBetween(latest.periodStartDate, latest.periodEndDate),
+      ),
+  );
+  if (lastFy.profit === null || latest.profit === null || !previous || previous.profit === null) {
+    return lastFy.profit;
+  }
+  return lastFy.profit + latest.profit - previous.profit;
+}
+
+type BalanceField = 'currentAssets' | 'totalAssets' | 'equity' | 'sharesOutstanding';
+
+function newestValue(sorted: StatementRaw[], field: BalanceField): number | null {
+  return sorted.find((s) => s[field] !== null)?.[field] ?? null;
+}
+
+function valuate(info: StockInfo, statements: StatementRaw[], price: PriceRaw) {
+  const sorted = [...statements].sort(byPeriodDesc);
+  const marketCap = computeMarketCap(newestValue(sorted, 'sharesOutstanding') ?? info.sharesOutstanding, price.close);
+  if (!(marketCap > 0)) return null;
+
+  const equity = newestValue(sorted, 'equity');
+  const profit = annualProfit(sorted);
+  const metrics = computeMetrics({
     marketCap,
-    currentAssets: latest.currentAssets,
-    totalAssets: latest.totalAssets,
-    equity: latest.equity,
+    currentAssets: newestValue(sorted, 'currentAssets'),
+    totalAssets: newestValue(sorted, 'totalAssets'),
+    equity,
     investmentSecurities: null,
-    profit: latest.profit,
+    profit,
   });
+  return { marketCap, equity, profit, ...metrics };
 }
 
 export function buildStockMetrics(
@@ -77,26 +140,21 @@ export function buildStockMetrics(
 ): StockMetrics | null {
   if (statements.length === 0 || !price) return null;
 
-  const latest = pickLatestStatement([...statements].sort(byDisclosedDesc));
-  if (!latest) return null;
-
-  const marketCap = computeMarketCap(latest.sharesOutstanding ?? info.sharesOutstanding, price.close);
-  if (!(marketCap > 0)) return null;
-
-  const m = metricsFor(latest, marketCap);
+  const m = valuate(info, statements, price);
+  if (!m) return null;
   return {
     code: info.code,
     name: info.name,
     sector33Name: info.sector33Name ?? null,
     marketSegment: info.marketSegment ?? null,
-    marketCap,
+    marketCap: m.marketCap,
     netCash: m.netCash,
     netCashRatio: m.netCashRatio,
     cashNeutralPer: m.cashNeutralPer,
     per: m.per,
     pbr: m.pbr,
-    profit: latest.profit,
-    equity: latest.equity,
+    profit: m.profit,
+    equity: m.equity,
   };
 }
 
@@ -127,10 +185,7 @@ export function buildStockDetail(
   now: Date,
 ): StockDetail {
   const history = [...statements].sort(byDisclosedDesc).slice(0, HISTORY_LENGTH);
-  const latest = pickLatestStatement(history);
-
-  const marketCap = latest && price ? computeMarketCap(latest.sharesOutstanding ?? info.sharesOutstanding, price.close) : 0;
-  const snapshotMetrics = latest && marketCap > 0 ? metricsFor(latest, marketCap) : null;
+  const m = price ? valuate(info, statements, price) : null;
   const at = now.toISOString();
 
   return {
@@ -143,17 +198,17 @@ export function buildStockDetail(
       marketSegment: info.marketSegment ?? null,
       scaleCategory: info.scaleCategory ?? null,
       updatedAt: at,
-      snapshots: snapshotMetrics
+      snapshots: m
         ? [
             {
               id: `static-${info.code}`,
               snapshotAt: at,
-              marketCap,
-              netCash: snapshotMetrics.netCash,
-              netCashRatio: snapshotMetrics.netCashRatio,
-              cashNeutralPer: snapshotMetrics.cashNeutralPer,
-              per: snapshotMetrics.per,
-              pbr: snapshotMetrics.pbr,
+              marketCap: m.marketCap,
+              netCash: m.netCash,
+              netCashRatio: m.netCashRatio,
+              cashNeutralPer: m.cashNeutralPer,
+              per: m.per,
+              pbr: m.pbr,
             },
           ]
         : [],

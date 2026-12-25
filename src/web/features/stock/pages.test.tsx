@@ -10,7 +10,7 @@ import { routeTree } from '../../routeTree.gen';
 
 const server = useStockDataServer();
 
-const kiyohara = RankingFileSchema.parse(readLegacyJson('stock', 'ranking-kiyohara.json'));
+const composite = RankingFileSchema.parse(readLegacyJson('stock', 'ranking-composite.json'));
 
 // jsdom 未実装の window.scrollTo を、ルーターの遷移時のスクロール復元が呼ぶ
 beforeAll(() => {
@@ -42,14 +42,29 @@ describe('/stock', () => {
   it('ランキングを 50 件ずつ表に出し、鮮度と免責を上部に出す', async () => {
     renderAt('/stock');
 
-    expect(await screen.findByRole('heading', { name: /清原流ランキング/ })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: /総合スコアランキング/ })).toBeTruthy();
     expect(bodyRowCount()).toBe(50);
-    expect(screen.getByText(`${kiyohara.length} / ${kiyohara.length} 件`)).toBeTruthy();
+    expect(screen.getByText(`${composite.length} / ${composite.length} 件`)).toBeTruthy();
     expect(screen.getAllByText(/投資助言ではありません/).length).toBeGreaterThan(0);
     await screen.findByText(/更新/);
-    expect(screen.getByRole('link', { name: kiyohara[0]?.code ?? '' }).getAttribute('href')).toBe(
-      `/stock/${kiyohara[0]?.code}`,
+    expect(screen.getByRole('link', { name: composite[0]?.code ?? '' }).getAttribute('href')).toBe(
+      `/stock/${composite[0]?.code}`,
     );
+  });
+
+  it('株価基準日があれば出し、無い旧データでは出さない', async () => {
+    renderAt('/stock');
+    await screen.findByRole('heading', { name: /総合スコアランキング/ });
+    expect(screen.queryByText(/株価基準日/)).toBeNull();
+    cleanup();
+
+    server.use(
+      http.get('*/data/stock/ranking-composite.json', () =>
+        HttpResponse.json(composite.map((r) => ({ ...r, priceDate: '2026-10-02' }))),
+      ),
+    );
+    renderAt('/stock');
+    expect(await screen.findByText('株価基準日 2026-10-02(約 12 週遅れ)')).toBeTruthy();
   });
 
   it('戦略タブを出し、URL の戦略で別のランキングを読む', async () => {
@@ -62,10 +77,10 @@ describe('/stock', () => {
 
   it('時価総額の下限を入力すると行が減り、URL に載る', async () => {
     const router = renderAt('/stock?pageSize=200');
-    await screen.findByRole('heading', { name: /清原流ランキング/ });
-    expect(bodyRowCount()).toBe(kiyohara.length);
+    await screen.findByRole('heading', { name: /総合スコアランキング/ });
+    expect(bodyRowCount()).toBe(composite.length);
 
-    const expected = kiyohara.filter((r) => r.marketCap >= 100 * 100_000_000).length;
+    const expected = composite.filter((r) => r.marketCap >= 100 * 100_000_000).length;
     fireEvent.change(screen.getByLabelText('時価総額の下限（億円）'), { target: { value: '100' } });
 
     await waitFor(() => expect(bodyRowCount()).toBe(expected));
@@ -75,7 +90,7 @@ describe('/stock', () => {
 
   it('時価総額に解釈できない文字列を入れると、その欄にエラーを出し URL は直前の値のまま', async () => {
     const router = renderAt('/stock?pageSize=200&minCap=100');
-    await screen.findByRole('heading', { name: /清原流ランキング/ });
+    await screen.findByRole('heading', { name: /総合スコアランキング/ });
     const input = screen.getByLabelText('時価総額の下限（億円）');
     expect(input.getAttribute('aria-invalid')).toBeNull();
 
@@ -98,7 +113,7 @@ describe('/stock', () => {
 
   it('時価総額の下限が上限を超えると両方の欄にエラーを出し、絞り込み自体は適用する', async () => {
     const router = renderAt('/stock?pageSize=200');
-    await screen.findByRole('heading', { name: /清原流ランキング/ });
+    await screen.findByRole('heading', { name: /総合スコアランキング/ });
     const min = screen.getByLabelText('時価総額の下限（億円）');
     const max = screen.getByLabelText('時価総額の上限（億円）');
 
@@ -122,9 +137,9 @@ describe('/stock', () => {
 
   it('除外セクターのチェックで該当銘柄が消える', async () => {
     renderAt('/stock?pageSize=200');
-    await screen.findByRole('heading', { name: /清原流ランキング/ });
-    const sector = kiyohara.find((r) => r.sector33Name)?.sector33Name as string;
-    const expected = kiyohara.filter((r) => r.sector33Name !== sector).length;
+    await screen.findByRole('heading', { name: /総合スコアランキング/ });
+    const sector = composite.find((r) => r.sector33Name)?.sector33Name as string;
+    const expected = composite.filter((r) => r.sector33Name !== sector).length;
 
     fireEvent.click(screen.getByLabelText(sector));
 
@@ -138,12 +153,12 @@ describe('/stock', () => {
 
   it('壊れた search params は無かったことにして表示する', async () => {
     renderAt('/stock?strategy=nope&minCap=abc');
-    expect(await screen.findByRole('heading', { name: /清原流ランキング/ })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: /総合スコアランキング/ })).toBeTruthy();
   });
 
   it('列見出しのクリックで並べ替え、URL に載る', async () => {
     const router = renderAt('/stock');
-    await screen.findByRole('heading', { name: /清原流ランキング/ });
+    await screen.findByRole('heading', { name: /総合スコアランキング/ });
 
     fireEvent.click(within(screen.getAllByRole('columnheader')[4] as HTMLElement).getByRole('button'));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ sort: 'marketCap', desc: true }));
@@ -201,7 +216,7 @@ describe('/stock の成績推移', () => {
   it('performance.json が取れなくてもランキングはそのまま出る', async () => {
     renderAt('/stock');
 
-    expect(await screen.findByRole('heading', { name: /清原流ランキング/ })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: /総合スコアランキング/ })).toBeTruthy();
     expect(bodyRowCount()).toBe(50);
     expect(screen.queryByRole('heading', { name: '戦略の成績推移' })).toBeNull();
     expect(screen.queryByText('データ取得エラー')).toBeNull();
@@ -219,6 +234,20 @@ describe('/stock/$code', () => {
     expect(screen.getAllByRole('meter')).toHaveLength(Object.keys(detail.strategies).length);
     expect(screen.getByRole('link', { name: /kabutan/ }).getAttribute('href')).toContain('code=1301');
     expect(screen.getByRole('link', { name: /ランキングに戻る/ }).getAttribute('href')).toBe('/stock');
+  });
+
+  it('株価基準日があれば出し、無い旧データでは出さない', async () => {
+    const detail = StockDetailSchema.parse(readLegacyJson('stock', 'stock-1301.json'));
+    renderAt('/stock/1301');
+    await screen.findByRole('heading', { name: detail.profile.name });
+    expect(screen.queryByText(/株価基準日/)).toBeNull();
+    cleanup();
+
+    server.use(
+      http.get('*/data/stock/stocks/1301.json', () => HttpResponse.json({ ...detail, priceDate: '2026-10-02' })),
+    );
+    renderAt('/stock/1301');
+    expect(await screen.findByText('株価基準日 2026-10-02(約 12 週遅れ)')).toBeTruthy();
   });
 
   it('存在しない銘柄はエラーを出し、ランキングへ戻れる', async () => {
