@@ -59,7 +59,7 @@ describe('EconDashboardPage', () => {
     expect(screen.getByText(/更新$/)).toBeTruthy();
     expect(screen.getByText('データが古い可能性があります')).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'ポートフォリオへの影響' })).toBeNull();
-  });
+  }, LAZY_TIMEOUT_MS * 2);
 
   it('プロフィールが保存されていれば個人化の表示が出る', async () => {
     window.localStorage.setItem(

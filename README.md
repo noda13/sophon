@@ -19,7 +19,7 @@ Pages の公開元は Settings > Pages で「GitHub Actions」にしておく。
 
 ## コマンド
 
-Node 24 以上と pnpm が要る。
+Node 26 以上と pnpm が要る。
 
 | コマンド | 内容 |
 |---|---|
