@@ -4,7 +4,13 @@ import { join } from 'node:path';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { RankingFileSchema, StockDetailSchema, StocksFileSchema } from '../../../shared/schema/stock';
+import {
+  PerformanceFileSchema,
+  PerformanceStateSchema,
+  RankingFileSchema,
+  StockDetailSchema,
+  StocksFileSchema,
+} from '../../../shared/schema/stock';
 import { removeStaleDetails, run } from './run';
 
 const BASE = 'https://api.jquants.com/v2';
@@ -104,6 +110,33 @@ describe('stock source run', () => {
 
     expect(readdirSync(join(dir, 'stocks')).sort()).toEqual(['1301.json', '7203.json', '9999.json']);
     expect(existsSync(join(dir, 'meta.json'))).toBe(false);
+  });
+
+  it('writes performance files on the first run and leaves them alone when the price date has not advanced', async () => {
+    mockApi();
+
+    const first = await run(ctx(env));
+
+    expect(first.counts.performancePoints).toBe(1);
+    const file = PerformanceFileSchema.parse(readJson('performance.json'));
+    expect(file.priceDate).toBe('2026-03-09');
+    expect(Object.keys(file.strategies).sort()).toEqual(['buffett', 'composite', 'dividend', 'graham', 'kiyohara', 'lynch']);
+    expect(file.benchmark).toEqual([{ date: '2026-03-09', index: 100 }]);
+    expect(Object.keys(PerformanceStateSchema.parse(readJson('performance-state.json')).universe).sort()).toEqual(['1301', '7203', '9999']);
+
+    const before = readFileSync(join(dir, 'performance.json'), 'utf-8');
+    const second = await run(ctx(env));
+
+    expect(second.counts.performancePoints).toBe(0);
+    expect(readFileSync(join(dir, 'performance.json'), 'utf-8')).toBe(before);
+  });
+
+  it('throws without writing when the previous performance file is corrupt', async () => {
+    mockApi();
+    writeFileSync(join(dir, 'performance.json'), '{not json');
+
+    await expect(run(ctx(env))).rejects.toThrow(/performance\.json is not valid JSON/);
+    expect(existsSync(join(dir, 'stocks.json'))).toBe(false);
   });
 
   it('does not write anything when no stock has both a statement and a price', async () => {

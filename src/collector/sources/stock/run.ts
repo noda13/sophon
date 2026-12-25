@@ -1,17 +1,21 @@
 import { readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  PerformanceFileSchema,
+  PerformanceStateSchema,
   RankingFileSchema,
   StockDetailSchema,
   StocksFileSchema,
   StrategiesFileSchema,
+  type RankingRow,
   type StockMetrics,
   type StrategyScore,
 } from '../../../shared/schema/stock';
 import type { CollectorSource, RunContext, RunResult } from '../../core/source';
-import { jsonFile, writeJsonBatch, type JsonFile } from '../../core/io';
+import { jsonFile, readJson, writeJsonBatch, type JsonFile } from '../../core/io';
 import { createJQuantsClient, fetchMarketData } from './jquants';
 import { buildStockDetail, buildStockMetrics } from './metrics';
+import { updatePerformance } from './performance';
 import { activeStrategies, strategies } from './strategies';
 
 const RANKING_LIMIT = 200;
@@ -19,7 +23,7 @@ const DETAIL_DIR = 'stocks';
 // Codes become file names, so anything outside J-Quants' 4-character alphanumeric form is dropped.
 const CODE_PATTERN = /^[0-9A-Z]{4}$/;
 
-const emptyCounts = () => ({ stocks: 0, rankings: 0, details: 0, apiCalls: 0 });
+const emptyCounts = () => ({ stocks: 0, rankings: 0, details: 0, performancePoints: 0, apiCalls: 0 });
 
 function requestIntervalFrom(env: NodeJS.ProcessEnv): number | undefined {
   const raw = Number(env.JQUANTS_REQ_INTERVAL_MS);
@@ -78,11 +82,23 @@ export async function run(ctx: RunContext): Promise<RunResult> {
     ),
     'stocks.json': jsonFile(StocksFileSchema, allMetrics),
   };
+  const rankings: Record<string, RankingRow[]> = {};
   for (const strategy of active) {
-    files[`ranking-${strategy.meta.id}.json`] = jsonFile(
-      RankingFileSchema,
-      strategy.rank(allMetrics, { limit: RANKING_LIMIT, now: ctx.now }),
-    );
+    const rows = strategy.rank(allMetrics, { limit: RANKING_LIMIT, now: ctx.now });
+    rankings[strategy.meta.id] = rows;
+    files[`ranking-${strategy.meta.id}.json`] = jsonFile(RankingFileSchema, rows);
+  }
+
+  const performance = updatePerformance({
+    prevFile: readJson(ctx.dir, 'performance.json', PerformanceFileSchema.nullable(), null),
+    prevState: readJson(ctx.dir, 'performance-state.json', PerformanceStateSchema.nullable(), null),
+    rankings,
+    prices: market.prices,
+    priceDate: market.priceDate,
+  });
+  if (performance) {
+    files['performance.json'] = jsonFile(PerformanceFileSchema, performance.file);
+    files['performance-state.json'] = jsonFile(PerformanceStateSchema, performance.state);
   }
 
   const detailFiles = new Set<string>();
@@ -110,6 +126,7 @@ export async function run(ctx: RunContext): Promise<RunResult> {
       stocks: allMetrics.length,
       rankings: active.length,
       details: detailFiles.size,
+      performancePoints: performance?.file.benchmark.length ?? 0,
       apiCalls: market.apiCalls,
     },
     errors: market.errors,

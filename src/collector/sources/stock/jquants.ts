@@ -54,12 +54,14 @@ export interface PriceRaw {
   code: string;
   date: Date;
   close: number;
+  adjFactor: number;
 }
 
 export interface MarketData {
   stocks: StockInfo[];
   statements: Map<string, StatementRaw[]>;
   prices: Map<string, PriceRaw>;
+  priceDate: string;
   apiCalls: number;
   errors: string[];
 }
@@ -145,6 +147,10 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
     }, ms);
     signal?.addEventListener('abort', onAbort, { once: true });
   });
+}
+
+export function formatIsoDate(d: Date): string {
+  return d.toISOString().slice(0, 10);
 }
 
 function formatDate(d: Date): string {
@@ -327,7 +333,9 @@ export function createJQuantsClient(opts: JQuantsOptions): JQuantsClient {
         const dateStr = item['Date'] as string | undefined;
         if (!close || !dateStr) continue;
         const code = normalizeCode(String(item['Code'] ?? ''));
-        prices.set(code, { code, date: parseDate(dateStr), close });
+        const adj = parseNum(item['AdjFactor'] ?? item['AdjustmentFactor']);
+        const adjFactor = adj !== null && Number.isFinite(adj) && adj > 0 ? adj : 1;
+        prices.set(code, { code, date: parseDate(dateStr), close, adjFactor });
       }
       return prices;
     },
@@ -414,5 +422,5 @@ export async function fetchMarketData(client: JQuantsClient, opts: FetchMarketDa
   }
   log(`statements: ${statements.size} codes over ${days.length} weekdays`);
 
-  return { stocks, statements, prices, apiCalls: client.requestCount, errors };
+  return { stocks, statements, prices, priceDate: formatIsoDate(priceDay), apiCalls: client.requestCount, errors };
 }

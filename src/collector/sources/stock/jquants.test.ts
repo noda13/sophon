@@ -135,6 +135,8 @@ describe('fetchPrices and fetchStatementsOn', () => {
             { Code: '72030', Date: '2026-01-05', C: 2500.5 },
             { Code: '13010', Date: '2026-01-05', C: null },
             { Code: '13050', Date: '2026-01-05', Close: '1800' },
+            { Code: '13060', Date: '2026-01-05', C: 900, AdjFactor: 0.5 },
+            { Code: '13070', Date: '2026-01-05', C: 900, AdjFactor: 0 },
           ],
         }),
       ),
@@ -142,9 +144,12 @@ describe('fetchPrices and fetchStatementsOn', () => {
 
     const prices = await client().fetchPrices(new Date('2026-01-05T00:00:00Z'));
 
-    expect([...prices.keys()]).toEqual(['7203', '1305']);
+    expect([...prices.keys()]).toEqual(['7203', '1305', '1306', '1307']);
     expect(prices.get('7203')?.close).toBe(2500.5);
     expect(prices.get('1305')?.close).toBe(1800);
+    expect(prices.get('7203')?.adjFactor).toBe(1);
+    expect(prices.get('1306')?.adjFactor).toBe(0.5);
+    expect(prices.get('1307')?.adjFactor).toBe(1);
   });
 
   it('keeps financial statements only and derives shares outstanding net of treasury stock', async () => {
@@ -210,6 +215,7 @@ describe('fetchMarketData', () => {
     // 2026-06-01 minus 84 days is Monday 2026-03-09; the next attempt is the previous weekday.
     expect(requested).toEqual(['20260309', '20260306']);
     expect(data.prices.get('7203')?.close).toBe(100);
+    expect(data.priceDate).toBe('2026-03-06');
     expect(data.stocks).toHaveLength(1);
   });
 

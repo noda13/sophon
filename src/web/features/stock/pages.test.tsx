@@ -2,12 +2,13 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory, createRouter } from '@tanstack/react-router';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { RankingFileSchema, StockDetailSchema } from '../../../shared/schema/stock';
+import { HttpResponse, http } from 'msw';
+import { type PerformanceFile, RankingFileSchema, StockDetailSchema } from '../../../shared/schema/stock';
 import { readLegacyJson } from '../../../shared/schema/legacy-data.testutil';
 import { makeQueryClient, useStockDataServer } from './stock.testutil';
 import { routeTree } from '../../routeTree.gen';
 
-useStockDataServer();
+const server = useStockDataServer();
 
 const kiyohara = RankingFileSchema.parse(readLegacyJson('stock', 'ranking-kiyohara.json'));
 
@@ -146,6 +147,64 @@ describe('/stock', () => {
 
     fireEvent.click(within(screen.getAllByRole('columnheader')[4] as HTMLElement).getByRole('button'));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ sort: 'marketCap', desc: true }));
+  });
+});
+
+const performanceFile: PerformanceFile = {
+  priceDate: '2026-12-10',
+  strategies: {
+    kiyohara: [
+      { date: '2026-12-03', index: 100 },
+      { date: '2026-12-10', index: 104.5 },
+    ],
+    graham: [
+      { date: '2026-12-03', index: 100 },
+      { date: '2026-12-10', index: 97 },
+    ],
+  },
+  benchmark: [
+    { date: '2026-12-03', index: 100 },
+    { date: '2026-12-10', index: 101 },
+  ],
+};
+
+describe('/stock の成績推移', () => {
+  it('成績データがあればランキングの下にグラフと最新の騰落率を出す', async () => {
+    server.use(http.get('*/data/stock/performance.json', () => HttpResponse.json(performanceFile)));
+    renderAt('/stock');
+
+    expect(await screen.findByRole('heading', { name: '戦略の成績推移' })).toBeTruthy();
+    expect(screen.getByText('+4.50%')).toBeTruthy();
+    expect(screen.getByText('-3.00%')).toBeTruthy();
+    expect(screen.getByText('+1.00%')).toBeTruthy();
+    expect(screen.getByText('全銘柄平均')).toBeTruthy();
+    expect(screen.getByText(/過去の成績は将来の成果を保証しません/)).toBeTruthy();
+    expect(bodyRowCount()).toBe(50);
+  });
+
+  it('1 点しかない間はグラフを出さず、蓄積中と伝える', async () => {
+    server.use(
+      http.get('*/data/stock/performance.json', () =>
+        HttpResponse.json({
+          priceDate: '2026-12-03',
+          strategies: { kiyohara: [{ date: '2026-12-03', index: 100 }] },
+          benchmark: [{ date: '2026-12-03', index: 100 }],
+        } satisfies PerformanceFile),
+      ),
+    );
+    renderAt('/stock');
+
+    expect(await screen.findByText('成績データを蓄積中です（日次で更新されます）')).toBeTruthy();
+    expect(screen.queryByText('最新の騰落率')).toBeNull();
+  });
+
+  it('performance.json が取れなくてもランキングはそのまま出る', async () => {
+    renderAt('/stock');
+
+    expect(await screen.findByRole('heading', { name: /清原流ランキング/ })).toBeTruthy();
+    expect(bodyRowCount()).toBe(50);
+    expect(screen.queryByRole('heading', { name: '戦略の成績推移' })).toBeNull();
+    expect(screen.queryByText('データ取得エラー')).toBeNull();
   });
 });
 
