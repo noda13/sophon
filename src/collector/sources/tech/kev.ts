@@ -23,6 +23,7 @@ const KevSourceSchema = z.object({
         dateAdded: z.string(),
         dueDate: z.string(),
         knownRansomwareCampaignUse: z.string(),
+        requiredAction: z.string().optional(),
       }),
     )
     .min(1),
@@ -74,6 +75,7 @@ export async function collectKev(now: Date, opts: CollectKevOptions = {}): Promi
         dateAdded: v.dateAdded,
         dueDate: v.dueDate,
         ransomware: v.knownRansomwareCampaignUse === 'Known',
+        ...(v.requiredAction ? { requiredAction: v.requiredAction } : {}),
       }));
     return { ok: true, recent, allCves: new Set(vulnerabilities.map((v) => v.cveID)) };
   } catch (e) {

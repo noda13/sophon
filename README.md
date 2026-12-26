@@ -115,7 +115,14 @@ J-Quants の無料プランを使うため、株価は約 12 週間遅れてい�
 
 EOL は、サポート中の全版と、終了から 180 日以内の版を残す。
 
-記事の画面は、上から KEV、EOL、記事一覧の順に並ぶ。
+修正版のある脆弱性は GitHub Advisory Database から取得する。
+対象は、直近 14 日に公開された severity が critical か high のレビュー済み advisory で、取り下げ済みは除く。
+ecosystem は npm、pip、go、composer、rubygems、maven、actions、rust、nuget である。
+LLM は使わないので、概要は英語のままになる。
+`GITHUB_TOKEN` があればレート制限の緩和に使い、なくても動く。
+
+記事の画面は、上から KEV、セキュリティアップデート、EOL、記事一覧の順に並ぶ。
+セキュリティアップデートは、KEV 掲載、severity、EPSS の順に並べる。
 記事一覧は既定で security だけを表示し、全カテゴリは `?category=all` で表す。重要度でも絞り込める。
 EOL の残り日数は表示時に計算する。180 日以内の版と終了済みの版を近い順に出し、残りは折りたたむ。
 
@@ -128,6 +135,7 @@ EOL の残り日数は表示時に計算する。180 日以内の版と終了済
 | `articles.json` | 記事と要約 |
 | `eol.json` | 製品ごとのサポート期限 |
 | `kev.json` | 直近 30 日に KEV へ追加された脆弱性。取得に失敗した回は前回の内容を残す |
+| `advisories.json` | 直近 14 日に公開された脆弱性と、パッケージごとの影響範囲・修正版。取得に失敗した回は前回の内容を残す |
 | `digest-latest.json` | 最新のダイジェスト |
 | `digest/<date>.json`、`digest/index.json` | 日付ごとのダイジェストと、その一覧 |
 

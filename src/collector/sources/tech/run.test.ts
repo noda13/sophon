@@ -18,6 +18,7 @@ import { LLM_DISABLED_ERROR } from '../../core/llm';
 import type { RunContext } from '../../core/source';
 import type { TechFeed } from './feeds';
 import { runSources } from '../../run-sources';
+import { ADVISORIES_URL } from './advisories';
 import { KEV_URL } from './kev';
 import { runTech, source } from './run';
 
@@ -39,6 +40,7 @@ const fast = {
   fetchOptions: { minRetryDelayMs: 1, retries: 0 },
   eolOptions: { minRetryDelayMs: 1, retries: 0 },
   kevOptions: { minRetryDelayMs: 1, retries: 0 },
+  advisoryOptions: { minRetryDelayMs: 1, retries: 0 },
   batchIntervalMs: 0,
 };
 
@@ -121,6 +123,7 @@ beforeEach(() => {
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   vi.spyOn(console, 'error').mockImplementation(() => {});
   server.use(
+    http.get(ADVISORIES_URL, () => HttpResponse.json([])),
     http.get('https://feeds.test/a.xml', () =>
       xml(
         rss([
@@ -192,7 +195,7 @@ describe('runTech without an LLM key', () => {
     expect(articles.every((a) => a.summaryJa === '' && a.importance === '中')).toBe(true);
     expect(articles.find((a) => a.source === 'feed-b')!.category).toBe('security');
     expect(readJson(dir, 'eol.json', EolFileSchema, [])).toHaveLength(1);
-    expect(readdirSync(dir).sort()).toEqual(['articles.json', 'eol.json', 'kev.json']);
+    expect(readdirSync(dir).sort()).toEqual(['advisories.json', 'articles.json', 'eol.json', 'kev.json']);
   });
 
   it('keeps earlier summaries and the previous digest, and does not duplicate known articles', async () => {

@@ -52,6 +52,31 @@ export const KevItemSchema = z.object({
   dateAdded: z.string(),
   dueDate: z.string(),
   ransomware: z.boolean(),
+  requiredAction: z.string().optional(),
+});
+
+export const ADVISORY_RECENT_DAYS = 14;
+
+export const AdvisoryPackageSchema = z.object({
+  ecosystem: z.string(),
+  name: z.string(),
+  range: z.string(),
+  // 無ければ修正版が出ていない
+  patched: z.string().optional(),
+});
+
+export const AdvisorySchema = z.object({
+  ghsaId: z.string(),
+  cve: z.string().optional(),
+  summary: z.string(),
+  severity: z.enum(['critical', 'high']),
+  cvss: z.number().optional(),
+  // 30 日以内に悪用される確率の推定（0〜1）
+  epss: z.number().optional(),
+  publishedAt: z.string(),
+  url: z.string(),
+  packages: z.array(AdvisoryPackageSchema),
+  kev: z.boolean(),
 });
 
 export const DigestHighlightSchema = z.object({
@@ -82,9 +107,11 @@ export const DigestIndexSchema = z.object({
 export const ArticlesFileSchema = z.array(ArticleSchema);
 export const EolFileSchema = z.array(EolItemSchema);
 export const KevFileSchema = z.array(KevItemSchema);
+export const AdvisoriesFileSchema = z.array(AdvisorySchema);
 
 export type Article = z.infer<typeof ArticleSchema>;
 export type EolItem = z.infer<typeof EolItemSchema>;
 export type KevItem = z.infer<typeof KevItemSchema>;
+export type Advisory = z.infer<typeof AdvisorySchema>;
 export type Digest = z.infer<typeof DigestSchema>;
 export type DigestIndex = z.infer<typeof DigestIndexSchema>;

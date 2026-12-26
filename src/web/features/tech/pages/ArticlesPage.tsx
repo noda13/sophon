@@ -6,11 +6,13 @@ import { FreshnessBadge } from '../../../ui/FreshnessBadge';
 import { Loading } from '../../../ui/Loading';
 import { Pagination } from '../../../ui/Pagination';
 import { Tabs } from '../../../ui/Tabs';
+import { AdvisoryPanel } from '../components/AdvisoryPanel';
 import { ArticleCard } from '../components/ArticleCard';
 import { EolPanel } from '../components/EolPanel';
 import { KevPanel } from '../components/KevPanel';
 import { SearchBox } from '../components/SearchBox';
 import { TechNav } from '../components/TechNav';
+import { useAdvisories } from '../composables/useAdvisories';
 import { useArticles } from '../composables/useArticles';
 import { useEol } from '../composables/useEol';
 import { useKev } from '../composables/useKev';
@@ -22,6 +24,7 @@ export function ArticlesPage({ route }: { route: ListSearchRoute<ArticlesSearch>
   const list = useArticles(route);
   const eol = useEol();
   const kev = useKev();
+  const advisories = useAdvisories();
   const freshness = useTechFreshness();
 
   return (
@@ -32,6 +35,8 @@ export function ArticlesPage({ route }: { route: ListSearchRoute<ArticlesSearch>
       </div>
 
       {kev.isPending ? <Loading /> : <KevPanel items={kev.data} />}
+
+      {advisories.isPending ? <Loading /> : <AdvisoryPanel items={advisories.data} />}
 
       {eol.error ? (
         <ErrorBox message={eol.error.message} />

@@ -104,6 +104,8 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           RSSHUB_URL: ${{ secrets.RSSHUB_URL }}
           JQUANTS_API_KEY: ${{ secrets.JQUANTS_API_KEY }}
+          # advisory の取得を共有 IP のレート制限から外すため
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         # $SOURCES は単語分割して source 名ごとの引数にする
         run: pnpm collect $SOURCES
 

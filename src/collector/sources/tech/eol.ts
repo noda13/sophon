@@ -14,6 +14,13 @@ export const EOL_PRODUCTS = [
   { id: 'redis', label: 'Redis' },
   { id: 'go', label: 'Go' },
   { id: 'react', label: 'React' },
+  { id: 'postgresql', label: 'PostgreSQL' },
+  { id: 'mysql', label: 'MySQL' },
+  { id: 'nginx', label: 'nginx' },
+  { id: 'nextjs', label: 'Next.js' },
+  { id: 'vue', label: 'Vue' },
+  { id: 'laravel', label: 'Laravel' },
+  { id: 'docker-engine', label: 'Docker Engine' },
 ] as const;
 
 export interface EolProduct {

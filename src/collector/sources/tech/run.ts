@@ -1,9 +1,10 @@
-import { ArticlesFileSchema, DigestIndexSchema, DigestSchema, EolFileSchema, KevFileSchema, type Article } from '../../../shared/schema/tech';
+import { AdvisoriesFileSchema, ArticlesFileSchema, DigestIndexSchema, DigestSchema, EolFileSchema, KevFileSchema, type Article } from '../../../shared/schema/tech';
 import { processInBatches, DEFAULT_INTERVAL_MS, DEFAULT_MAX_ITEMS, MAX_SUMMARY_ATTEMPTS } from '../../core/batch';
 import { jsonFile, readJson, writeJson, writeJsonBatch, type JsonFile } from '../../core/io';
 import { detectProvider, generateStructured, LLM_DISABLED_ERROR } from '../../core/llm';
 import { collectFeeds, type FetchFeedOptions } from '../../core/rss';
 import type { CollectorSource, RunContext, RunResult } from '../../core/source';
+import { collectAdvisories, type CollectAdvisoriesOptions } from './advisories';
 import { applySummaries, capFreshPerFeed, MAX_ARTICLES, prioritizeSecurity, retainArticles, toArticle } from './articles';
 import { buildDigest, listDigestDates, readFeaturedUrls } from './digest';
 import { collectEol, EOL_PRODUCTS, type CollectEolOptions, type EolProduct } from './eol';
@@ -17,6 +18,7 @@ export interface TechRunOptions {
   fetchOptions?: FetchFeedOptions;
   eolOptions?: Omit<CollectEolOptions, 'signal'>;
   kevOptions?: Omit<CollectKevOptions, 'signal'>;
+  advisoryOptions?: Omit<CollectAdvisoriesOptions, 'signal' | 'token'>;
   batchIntervalMs?: number;
 }
 
@@ -65,12 +67,25 @@ export async function runTech(ctx: RunContext, opts: TechRunOptions = {}): Promi
   console.log('--- KEV ---');
   const kev = await collectKev(now, { ...opts.kevOptions, signal });
   if (!kev.ok) errors.push(`KEV failed: ${kev.reason}`);
-  markKev(articles, kev.ok ? kev.allCves : new Set(readJson(dir, 'kev.json', KevFileSchema, []).map((k) => k.cve)));
+  const kevCves = kev.ok ? kev.allCves : new Set(readJson(dir, 'kev.json', KevFileSchema, []).map((k) => k.cve));
+  markKev(articles, kevCves);
   counts.kev = kev.ok ? kev.recent.length : 0;
   counts.kevArticles = articles.filter((a) => a.kev).length;
 
+  console.log('--- Advisories ---');
+  // KEV の取得に失敗した回は直近分しか照合できないので、前回の印を引き継ぐ。
+  const prevKevCves = readJson(dir, 'advisories.json', AdvisoriesFileSchema, []).flatMap((a) => (a.kev && a.cve ? [a.cve] : []));
+  const advisories = await collectAdvisories(now, new Set([...kevCves, ...prevKevCves]), {
+    ...opts.advisoryOptions,
+    token: ctx.env.GITHUB_TOKEN,
+    signal,
+  });
+  if (!advisories.ok) errors.push(`Advisories failed: ${advisories.reason}`);
+  counts.advisories = advisories.ok ? advisories.items.length : 0;
+
   const files: Record<string, JsonFile> = { 'eol.json': jsonFile(EolFileSchema, eol.items) };
   if (kev.ok) files['kev.json'] = jsonFile(KevFileSchema, kev.recent);
+  if (advisories.ok) files['advisories.json'] = jsonFile(AdvisoriesFileSchema, advisories.items);
   const llm = detectProvider(ctx.env);
   counts.llmSkipped = llm ? 0 : 1;
   counts.summarized = 0;
@@ -94,7 +109,7 @@ export async function runTech(ctx: RunContext, opts: TechRunOptions = {}): Promi
         applySummaries(items, accepted);
         if (dropped > 0) errors.push(`summarize: dropped ${dropped} invalid entries`);
         // articles.json だけを先に書く。LLM が途中でタイムアウトしても、ここまでの要約を失わないため。
-        // digest と eol.json、kev.json は最後にまとめて書くので、中断した実行では articles.json だけが新しくなりうる。
+        // digest と eol.json、kev.json、advisories.json は最後にまとめて書くので、中断した実行では articles.json だけが新しくなりうる。
         // これらは独立して読まれ、要約は次回の実行にも引き継がれるので、この新旧の混在は許容している。
         writeJson(dir, 'articles.json', ArticlesFileSchema, articles);
       },

@@ -24,6 +24,7 @@ function serveCommon() {
   server.use(
     http.get('*/data/tech/meta.json', () => HttpResponse.json(meta)),
     http.get('*/data/tech/kev.json', () => new HttpResponse(null, { status: 404 })),
+    http.get('*/data/tech/advisories.json', () => new HttpResponse(null, { status: 404 })),
     http.get('*/data/tech/eol.json', () => HttpResponse.json(readLegacyJson('tech', 'eol.json') as EolItem[])),
   );
 }
