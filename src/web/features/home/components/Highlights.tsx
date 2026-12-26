@@ -1,30 +1,36 @@
 import { Link } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
-import { CompositeRiskSchema } from '../../../../shared/schema/econ';
+import { type ReactNode, useMemo } from 'react';
+import { CompositeRiskSchema, EventsFileSchema } from '../../../../shared/schema/econ';
 import { ArticlesFileSchema } from '../../../../shared/schema/tech';
 import { useSourceQuery } from '../../../composables/useSourceQuery';
 import { Card } from '../../../ui/Card';
 import { safeHref } from '../../../ui/safeHref';
 import { DeltaBadge } from '../../econ/components/DeltaBadge';
 import { riskLevelConfig } from '../../econ/logic/riskColors';
+import { useAdvisories } from '../../tech/composables/useAdvisories';
 import { useEol } from '../../tech/composables/useEol';
 import { useKev } from '../../tech/composables/useKev';
+import { useTechStack } from '../../tech/composables/useTechStack';
 import { eolStatus } from '../../tech/logic/eol';
-import { HIGHLIGHT_LIMIT, nearEol, recentKev, topSecurityArticles } from '../logic/highlights';
+import { arrangeRelated } from '../../tech/logic/stack';
+import { useNewItems } from '../composables/useNewItems';
+import { HIGHLIGHT_LIMIT, nearEol, nearEvents, recentKev, topAdvisories, topSecurityArticles } from '../logic/highlights';
+import { SourceWarnings } from './SourceWarnings';
 
 const LINK_CLASS = 'transition-colors hover:text-accent';
 const MORE_CLASS = 'text-xs text-fg-muted hover:text-fg';
 
 interface BlockProps<T> {
   title: string;
+  className?: string;
   query: { data: T | undefined; isError: boolean };
   more: ReactNode;
   children: (data: T) => ReactNode;
 }
 
-function Block<T>({ title, query, more, children }: BlockProps<T>) {
+function Block<T>({ title, className = '', query, more, children }: BlockProps<T>) {
   return (
-    <section aria-label={title} className="min-w-0 space-y-1.5">
+    <section aria-label={title} className={`min-w-0 space-y-1.5 ${className}`}>
       <header className="flex items-baseline justify-between gap-2">
         <h3 className="text-xs font-medium text-fg-muted">{title}</h3>
         {more}
@@ -52,6 +58,10 @@ function Empty({ children }: { children: ReactNode }) {
   return <p className="text-sm text-fg-subtle">{children}</p>;
 }
 
+function NewBadge() {
+  return <span className="mr-1.5 rounded bg-info-muted px-1.5 text-[10px] font-medium text-info">新着</span>;
+}
+
 function Rest({ total }: { total: number }) {
   if (total <= HIGHLIGHT_LIMIT) return null;
   return <p className="text-xs text-fg-subtle">他 {total - HIGHLIGHT_LIMIT} 件</p>;
@@ -62,10 +72,62 @@ export function Highlights({ today = new Date() }: { today?: Date }) {
   const articles = useSourceQuery('tech', 'articles.json', ArticlesFileSchema);
   const eol = useEol();
   const risk = useSourceQuery('econ', 'composite-risk.json', CompositeRiskSchema);
+  const events = useSourceQuery('econ', 'events.json', EventsFileSchema);
+  const advisories = useAdvisories();
+  const { matcher } = useTechStack();
+
+  const ids = useMemo(
+    () => ({
+      advisories: advisories.data?.map((item) => item.ghsaId),
+      kev: kev.data?.map((item) => item.cve),
+      articles: articles.data?.map((item) => item.id),
+    }),
+    [advisories.data, kev.data, articles.data],
+  );
+  const isNew = useNewItems(ids);
 
   return (
     <Card title="今日の重要事項">
+      <SourceWarnings />
       <div className="grid gap-4 sm:grid-cols-2">
+        <Block
+          title={matcher.registered ? '使用技術に関係するセキュリティアップデート' : 'critical のセキュリティアップデート'}
+          className="sm:col-span-2"
+          query={advisories}
+          more={
+            <Link to="/tech" search={matcher.registered ? { mine: true } : {}} className={MORE_CLASS}>
+              {matcher.registered ? 'アップデートを見る' : '使用技術を登録'}
+            </Link>
+          }
+        >
+          {(data) => {
+            const items = topAdvisories(data, matcher);
+            if (items.length === 0) return <Empty>該当するアップデートはありません</Empty>;
+            return (
+              <>
+                <ul className="space-y-1 text-sm">
+                  {items.slice(0, HIGHLIGHT_LIMIT).map((item) => {
+                    const pkg = arrangeRelated(item.packages, matcher.pkg)[0];
+                    return (
+                      <li key={item.ghsaId} className="break-all">
+                        {isNew('advisories', item.ghsaId) && <NewBadge />}
+                        <span className="font-medium text-fg">
+                          <ExternalLink url={item.url}>{item.cve ?? item.ghsaId}</ExternalLink>
+                        </span>
+                        <span className="ml-2 text-xs text-fg-muted">
+                          {item.severity}
+                          {item.kev && '・悪用確認済み'}
+                          {pkg && ` ${pkg.name} ${pkg.range} → ${pkg.patched ?? '修正版なし'}`}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <Rest total={items.length} />
+              </>
+            );
+          }}
+        </Block>
         <Block
           title="直近7日に追加された KEV"
           query={kev}
@@ -83,6 +145,7 @@ export function Highlights({ today = new Date() }: { today?: Date }) {
                 <ul className="space-y-1 text-sm">
                   {items.slice(0, HIGHLIGHT_LIMIT).map((item) => (
                     <li key={item.cve} className="truncate">
+                      {isNew('kev', item.cve) && <NewBadge />}
                       <span className="font-medium text-fg">
                         <ExternalLink url={`https://nvd.nist.gov/vuln/detail/${encodeURIComponent(item.cve)}`}>
                           {item.cve}
@@ -100,7 +163,7 @@ export function Highlights({ today = new Date() }: { today?: Date }) {
           }}
         </Block>
         <Block
-          title="重要度が高い security 記事"
+          title="直近7日の重要度が高い security 記事"
           query={articles}
           more={
             <Link to="/tech" search={{ importance: '高' }} className={MORE_CLASS}>
@@ -109,12 +172,13 @@ export function Highlights({ today = new Date() }: { today?: Date }) {
           }
         >
           {(data) => {
-            const items = topSecurityArticles(data);
+            const items = topSecurityArticles(data, today);
             if (items.length === 0) return <Empty>該当する記事はありません</Empty>;
             return (
               <ul className="space-y-1 text-sm">
                 {items.map((item) => (
                   <li key={item.id} className="line-clamp-2 break-words text-fg">
+                    {isNew('articles', item.id) && <NewBadge />}
                     <ExternalLink url={item.originalUrl}>{item.originalTitle}</ExternalLink>
                   </li>
                 ))}
@@ -143,6 +207,35 @@ export function Highlights({ today = new Date() }: { today?: Date }) {
                         {item.product} {item.cycle}
                       </span>
                       <span className="shrink-0 text-xs text-fg-muted">{eolStatus(item.daysLeft).label}</span>
+                    </li>
+                  ))}
+                </ul>
+                <Rest total={items.length} />
+              </>
+            );
+          }}
+        </Block>
+        <Block
+          title="7日以内の経済予定"
+          query={events}
+          more={
+            <Link to="/econ" className={MORE_CLASS}>
+              予定を見る
+            </Link>
+          }
+        >
+          {(data) => {
+            const items = nearEvents(data, today);
+            if (items.length === 0) return <Empty>予定はありません</Empty>;
+            return (
+              <>
+                <ul className="space-y-1 text-sm">
+                  {items.slice(0, HIGHLIGHT_LIMIT).map(({ event, days }) => (
+                    <li key={`${event.date}-${event.titleJa}`} className="flex items-baseline justify-between gap-2">
+                      <span className="truncate text-fg">{event.titleJa}</span>
+                      <span className="shrink-0 text-xs text-fg-muted">
+                        {days === 0 ? '今日' : days === 1 ? '明日' : `${days}日後`}
+                      </span>
                     </li>
                   ))}
                 </ul>

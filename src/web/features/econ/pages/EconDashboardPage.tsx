@@ -94,6 +94,7 @@ export function EconDashboardPage() {
           )}
           <IndicatorPanel
             indicators={dashboard.indicators ?? []}
+            history={dashboard.indicatorHistory}
             relevanceFor={personalized.relevanceFor}
             isError={sections.indicators.isError}
           />

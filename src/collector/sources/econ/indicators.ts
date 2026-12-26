@@ -1,5 +1,5 @@
 import pRetry from 'p-retry';
-import type { EconomicIndicator } from '../../../shared/schema/econ';
+import type { EconomicIndicator, IndicatorHistory, IndicatorPoint } from '../../../shared/schema/econ';
 
 export const ASSETS = [
   { code: 'DJIA', name: 'NYダウ', symbol: '^DJI', unit: 'pt' },
@@ -17,12 +17,14 @@ export const ASSETS = [
 interface YahooQuote {
   price: number;
   prevClose: number | null;
+  series: IndicatorPoint[];
 }
 
 interface YahooChartResponse {
   chart?: {
     result?: Array<{
-      meta?: { regularMarketPrice?: number };
+      meta?: { regularMarketPrice?: number; gmtoffset?: number };
+      timestamp?: number[];
       indicators?: { quote?: Array<{ close?: Array<number | null> }> };
     }>;
   };
@@ -68,10 +70,23 @@ export interface CollectIndicatorsOptions {
   minRetryDelayMs?: number;
   /** 取得に失敗した指標の code と短い理由を受け取る。 */
   failures?: IndicatorFailure[];
+  /** この code の指標は日次の値を 3 か月分取得する。 */
+  backfill?: ReadonlySet<string>;
+  /** 取得できた日次の値を受け取る。 */
+  series?: IndicatorHistory;
 }
 
-async function fetchYahoo(symbol: string, opts: CollectIndicatorsOptions): Promise<YahooQuote> {
-  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=5d`;
+// 日足の時刻は取引所の現地時間の日付で読む（為替は UTC だと前日になる）
+function toSeries(timestamps: number[], closes: Array<number | null>, gmtoffset: number): IndicatorPoint[] {
+  return timestamps.flatMap((t, i) => {
+    const value = closes[i];
+    if (typeof value !== 'number') return [];
+    return [{ date: new Date((t + gmtoffset) * 1000).toISOString().slice(0, 10), value }];
+  });
+}
+
+async function fetchYahoo(symbol: string, range: '5d' | '3mo', opts: CollectIndicatorsOptions): Promise<YahooQuote> {
+  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=${range}`;
   return pRetry(
     async () => {
       const timeout = AbortSignal.timeout(YAHOO_TIMEOUT_MS);
@@ -87,8 +102,13 @@ async function fetchYahoo(symbol: string, opts: CollectIndicatorsOptions): Promi
       const result = data.chart?.result?.[0];
       const price = result?.meta?.regularMarketPrice;
       if (typeof price !== 'number') throw new YahooPayloadError('no price in response');
-      const closes = (result?.indicators?.quote?.[0]?.close ?? []).filter((c): c is number => typeof c === 'number');
-      return { price, prevClose: closes.length >= 2 ? (closes[closes.length - 2] ?? null) : null };
+      const rawCloses = result?.indicators?.quote?.[0]?.close ?? [];
+      const closes = rawCloses.filter((c): c is number => typeof c === 'number');
+      return {
+        price,
+        prevClose: closes.length >= 2 ? (closes[closes.length - 2] ?? null) : null,
+        series: toSeries(result?.timestamp ?? [], rawCloses, result?.meta?.gmtoffset ?? 0),
+      };
     },
     {
       retries: opts.retries ?? YAHOO_RETRIES,
@@ -128,12 +148,13 @@ export async function collectIndicators(
     let q: YahooQuote | null = null;
     let reason = '';
     try {
-      q = await fetchYahoo(asset.symbol, opts);
+      q = await fetchYahoo(asset.symbol, opts.backfill?.has(asset.code) ? '3mo' : '5d', opts);
     } catch (error) {
       opts.signal?.throwIfAborted();
       reason = describeFailure(error);
     }
     if (q) {
+      if (opts.series) opts.series[asset.code] = q.series;
       return {
         code: asset.code,
         name: asset.name,

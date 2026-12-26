@@ -2,10 +2,12 @@ import { z } from 'zod';
 import {
   CompositeRiskSchema,
   EventsFileSchema,
+  IndicatorHistoryFileSchema,
   IndicatorsFileSchema,
   NewsFileSchema,
   RiskHistoryFileSchema,
   RisksFileSchema,
+  type IndicatorHistory,
   type RiskAssessment,
 } from '../../../shared/schema/econ';
 import { jsonFile, readJson, writeJsonBatch, type JsonFile } from '../../core/io';
@@ -16,7 +18,8 @@ import { assess, mergeRisks } from './assess';
 import { computeComposite } from './composite';
 import { checkEventCoverage, selectUpcomingEvents } from './events';
 import { ECON_FEEDS, MAX_NEWS, toNewsArticle } from './feeds';
-import { collectIndicators, unavailableIndicators, type IndicatorFailure } from './indicators';
+import { needsBackfill, updateIndicatorHistory } from './indicator-history';
+import { ASSETS, collectIndicators, unavailableIndicators, type IndicatorFailure } from './indicators';
 import { updateRiskHistory } from './risk-history';
 import { nextSeenIds, selectPublishedNews, summarize, type SummarizeResult } from './summarize';
 
@@ -36,6 +39,7 @@ async function run(ctx: RunContext): Promise<RunResult> {
   const prevNews = readJson(dir, 'news.json', NewsFileSchema, []);
   const seenIds = readJson(dir, 'seen-ids.json', SeenIdsSchema, []);
   const prevIndicators = readJson(dir, 'indicators.json', IndicatorsFileSchema, []);
+  const indicatorHistory = readJson(dir, 'indicators-history.json', IndicatorHistoryFileSchema, {});
   const prevRisks = readJson(dir, 'risks.json', RisksFileSchema, []);
   const riskHistory = readJson(dir, 'risk-history.json', RiskHistoryFileSchema, {});
   const prevComposite = readJson(dir, 'composite-risk.json', CompositeFileSchema, null);
@@ -57,7 +61,9 @@ async function run(ctx: RunContext): Promise<RunResult> {
 
   console.log('--- Indicators ---');
   const indicatorFailures: IndicatorFailure[] = [];
-  const indicators = await collectIndicators(prevIndicators, now, { signal, failures: indicatorFailures });
+  const series: IndicatorHistory = {};
+  const backfill = needsBackfill(indicatorHistory, ASSETS.map((a) => a.code), now);
+  const indicators = await collectIndicators(prevIndicators, now, { signal, failures: indicatorFailures, backfill, series });
   const unavailable = unavailableIndicators(indicators);
   if (unavailable.length > 0) {
     const reasonOf = new Map(indicatorFailures.map((f) => [f.code, f.reason]));
@@ -97,6 +103,7 @@ async function run(ctx: RunContext): Promise<RunResult> {
     'seen-ids.json': jsonFile(SeenIdsSchema, nextSeenIds(seenIds, news)),
     'indicators.json': jsonFile(IndicatorsFileSchema, indicators),
     'events.json': jsonFile(EventsFileSchema, events),
+    'indicators-history.json': jsonFile(IndicatorHistoryFileSchema, updateIndicatorHistory(indicatorHistory, series, now)),
   };
 
   let risks = prevRisks;

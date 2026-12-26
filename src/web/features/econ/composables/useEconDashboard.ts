@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import {
   CompositeRiskSchema,
   EventsFileSchema,
+  IndicatorHistoryFileSchema,
   IndicatorsFileSchema,
   NewsFileSchema,
   RiskHistoryFileSchema,
@@ -55,6 +56,7 @@ export function useEconDashboard() {
   const risks = useSourceQuery('econ', 'risks.json', RisksFileSchema);
   const history = useSourceQuery('econ', 'risk-history.json', RiskHistoryFileSchema);
   const indicators = useSourceQuery('econ', 'indicators.json', IndicatorsFileSchema);
+  const indicatorHistory = useSourceQuery('econ', 'indicators-history.json', IndicatorHistoryFileSchema);
   const composite = useSourceQuery('econ', 'composite-risk.json', CompositeRiskSchema);
   const events = useSourceQuery('econ', 'events.json', EventsFileSchema);
   const meta = useSourceQuery('econ', 'meta.json', AnyMetaSchema);
@@ -84,6 +86,7 @@ export function useEconDashboard() {
     composite: composite.data,
     trend,
     indicators: indicators.data,
+    indicatorHistory: indicatorHistory.data,
     events: events.data,
     meta: meta.data,
     freshness,

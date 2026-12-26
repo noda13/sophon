@@ -2,21 +2,12 @@ import { ADVISORY_RECENT_DAYS, type Advisory } from '../../../../shared/schema/t
 import { Card } from '../../../ui/Card';
 import { EmptyState } from '../../../ui/EmptyState';
 import { safeHref } from '../../../ui/safeHref';
+import { compareAdvisories } from '../logic/advisories';
 import { arrangeRelated, NO_STACK_MATCHER, type StackMatcher } from '../logic/stack';
 import { RelatedBadge } from './RelatedBadge';
 
 export const ADVISORY_INITIAL_COUNT = 5;
 export const PACKAGE_INITIAL_COUNT = 3;
-
-const SEVERITY_RANK = { critical: 0, high: 1 } as const;
-
-function compareAdvisories(a: Advisory, b: Advisory): number {
-  return (
-    Number(b.kev) - Number(a.kev) ||
-    SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] ||
-    (b.epss ?? -1) - (a.epss ?? -1)
-  );
-}
 
 function PackageList({ packages, matcher }: { packages: Advisory['packages']; matcher: StackMatcher }) {
   return (
