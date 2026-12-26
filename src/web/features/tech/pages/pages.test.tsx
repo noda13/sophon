@@ -23,6 +23,7 @@ const meta = { source: 'tech', generatedAt: '2026-11-07T03:00:00.000Z', run: { s
 function serveCommon() {
   server.use(
     http.get('*/data/tech/meta.json', () => HttpResponse.json(meta)),
+    http.get('*/data/tech/kev.json', () => new HttpResponse(null, { status: 404 })),
     http.get('*/data/tech/eol.json', () => HttpResponse.json(readLegacyJson('tech', 'eol.json') as EolItem[])),
   );
 }
@@ -52,6 +53,41 @@ describe('ArticlesPage', () => {
     expect(await screen.findByText('一部の収集に失敗しています')).toBeTruthy();
   });
 
+  it('kev.json が 404 でも KEV 欄に取得できない旨を出して記事を描く', async () => {
+    serveCommon();
+    server.use(
+      http.get('*/data/tech/articles.json', () =>
+        HttpResponse.json([article('1', { originalTitle: 'Sec post', category: 'security' })]),
+      ),
+    );
+    renderArticles();
+
+    expect(await screen.findByRole('link', { name: 'Sec post' })).toBeTruthy();
+    expect(await screen.findByText('KEV の情報を取得できません')).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'セキュリティ' }).getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('CVE と悪用確認済みのバッジを出し、KEV 欄を EOL と記事の上に置く', async () => {
+    serveCommon();
+    server.use(
+      http.get('*/data/tech/kev.json', () => HttpResponse.json([])),
+      http.get('*/data/tech/articles.json', () =>
+        HttpResponse.json([
+          article('1', { originalTitle: 'Sec post', category: 'security', cves: ['CVE-2026-1111'], kev: true }),
+        ]),
+      ),
+    );
+    renderArticles();
+
+    const link = await screen.findByRole('link', { name: 'Sec post' });
+    expect(screen.getByText('CVE-2026-1111')).toBeTruthy();
+    expect(screen.getByText('悪用確認済み')).toBeTruthy();
+    const kevHeading = await screen.findByRole('heading', { name: '悪用確認済み脆弱性（KEV）' });
+    const eolHeading = await screen.findByRole('heading', { name: 'EOL / サポート期限' });
+    expect(kevHeading.compareDocumentPosition(eolHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(eolHeading.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('http(s) 以外の記事 URL はリンクにせずタイトルだけ出す', async () => {
     serveCommon();
     server.use(
@@ -59,7 +95,7 @@ describe('ArticlesPage', () => {
         HttpResponse.json([article('2', { originalTitle: 'bad link', originalUrl: 'javascript:alert(1)' })]),
       ),
     );
-    renderArticles();
+    renderArticles('/tech?category=all');
 
     expect(await screen.findByText('bad link')).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'bad link' })).toBeNull();
@@ -68,13 +104,13 @@ describe('ArticlesPage', () => {
   it('検索すると URL に反映され、0 件なら空表示になる', async () => {
     serveCommon();
     server.use(http.get('*/data/tech/articles.json', () => HttpResponse.json([article('1', { originalTitle: 'Alpha' })])));
-    const t = renderArticles();
+    const t = renderArticles('/tech?category=all');
 
     await screen.findByRole('link', { name: 'Alpha' });
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'zzz' } });
 
     expect(await screen.findByText('条件に合う記事がありません。絞り込みを変えてください')).toBeTruthy();
-    await waitFor(() => expect(t.router.state.location.search).toEqual({ q: 'zzz' }));
+    await waitFor(() => expect(t.router.state.location.search).toEqual({ category: 'all', q: 'zzz' }));
   });
 
   it('記事の取得に失敗するとエラーを出す', async () => {

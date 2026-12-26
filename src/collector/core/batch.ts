@@ -25,6 +25,8 @@ export interface BatchResult {
   attempted: number;
   failed: number;
   batches: number;
+  /** 1 件以上のバッチがあり、そのすべてで handler が throw した。 */
+  allBatchesThrew: boolean;
 }
 
 function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> {
@@ -96,13 +98,14 @@ export async function processInBatches<T>(
     }
   }
 
+  const allBatchesThrew = batches > 0 && threwBatches === batches;
   // 全バッチが throw したのはプロバイダ全面障害（障害・クォータ切れ・キー失効）とみなす。項目の責任ではないので、障害の日数ぶん試行回数を消費して恒久的に諦めることがないよう戻す。
-  if (opts.attemptsKey && targets.length > 0 && threwBatches === batches) {
+  if (opts.attemptsKey && allBatchesThrew) {
     for (const [item, original] of originalAttempts) {
       const record = item as Record<PropertyKey, unknown>;
       if (original === undefined) delete record[opts.attemptsKey];
       else record[opts.attemptsKey] = original;
     }
   }
-  return { attempted: targets.length, failed: failedItems.size, batches };
+  return { attempted: targets.length, failed: failedItems.size, batches, allBatchesThrew };
 }

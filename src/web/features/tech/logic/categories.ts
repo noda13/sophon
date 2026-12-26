@@ -2,6 +2,7 @@ import { TECH_CATEGORIES, TECH_CATEGORY_META, type TechCategory } from '../../..
 
 export const ALL_CATEGORIES = 'all';
 export type CategoryFilter = TechCategory | typeof ALL_CATEGORIES;
+export const DEFAULT_CATEGORY = 'security' satisfies TechCategory;
 
 export interface CategoryTabItem {
   value: CategoryFilter;

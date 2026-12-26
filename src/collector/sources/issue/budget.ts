@@ -46,6 +46,8 @@ export async function processInBatchesWithin<T>(
   const over = () => clock() >= budget.deadline;
   const key = batchOpts.attemptsKey as PropertyKey | undefined;
   const deferred = new Map<T, unknown>();
+  let called = 0;
+  let threw = 0;
 
   const result = await processInBatches(
     items,
@@ -54,7 +56,13 @@ export async function processInBatchesWithin<T>(
         for (const item of batch) deferred.set(item, key ? (item as Record<PropertyKey, unknown>)[key] : undefined);
         throw new BudgetExceededError('LLM budget exceeded');
       }
-      await handler(batch, index);
+      called++;
+      try {
+        await handler(batch, index);
+      } catch (error) {
+        threw++;
+        throw error;
+      }
     },
     {
       ...batchOpts,
@@ -80,6 +88,8 @@ export async function processInBatchesWithin<T>(
     attempted: result.attempted - deferred.size,
     failed: result.failed - deferred.size,
     batches: result.batches,
+    // 予算切れで見送ったバッチは LLM を呼んでいないので、全滅の判定から外す。
+    allBatchesThrew: called > 0 && threw === called,
     deferred: deferred.size,
   };
 }
