@@ -9,6 +9,7 @@ import { PerformanceChart } from '../../features/stock/components/PerformanceCha
 import { RankingFilters } from '../../features/stock/components/RankingFilters';
 import { RankingTable } from '../../features/stock/components/RankingTable';
 import { PriceDateNote } from '../../features/stock/components/PriceDateNote';
+import { StockNav } from '../../features/stock/components/StockNav';
 import { StockError } from '../../features/stock/components/StockError';
 import { StrategySelector } from '../../features/stock/components/StrategySelector';
 import { DEFAULT_STRATEGY, rankingSearchSchema } from '../../features/stock/composables/rankingSearch';
@@ -46,6 +47,7 @@ function StockRankingPage() {
 
   return (
     <div className="space-y-4">
+      <StockNav current="/stock" />
       <div className="space-y-1">
         {freshness && <FreshnessBadge {...freshness} />}
         <Disclaimer />

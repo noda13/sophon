@@ -14,6 +14,7 @@ import { Route as EconIndexRouteImport } from './routes/econ/index'
 import { Route as IssueIndexRouteImport } from './routes/issue/index'
 import { Route as StockIndexRouteImport } from './routes/stock/index'
 import { Route as StockCodeRouteImport } from './routes/stock/$code'
+import { Route as StockEtfRouteImport } from './routes/stock/etf'
 import { Route as TechIndexRouteImport } from './routes/tech/index'
 import { Route as TechDigestRouteImport } from './routes/tech/digest'
 import { Route as IssueIdeasIndexRouteImport } from './routes/issue/ideas/index'
@@ -45,6 +46,11 @@ const StockCodeRoute = StockCodeRouteImport.update({
   path: '/stock/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
+const StockEtfRoute = StockEtfRouteImport.update({
+  id: '/stock/etf',
+  path: '/stock/etf',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TechIndexRoute = TechIndexRouteImport.update({
   id: '/tech/',
   path: '/tech/',
@@ -74,6 +80,7 @@ const IssueIssuesIdRoute = IssueIssuesIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/stock/$code': typeof StockCodeRoute
+  '/stock/etf': typeof StockEtfRoute
   '/tech/digest': typeof TechDigestRoute
   '/econ/': typeof EconIndexRoute
   '/issue/': typeof IssueIndexRoute
@@ -86,6 +93,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/stock/$code': typeof StockCodeRoute
+  '/stock/etf': typeof StockEtfRoute
   '/tech/digest': typeof TechDigestRoute
   '/econ': typeof EconIndexRoute
   '/issue': typeof IssueIndexRoute
@@ -99,6 +107,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/stock/$code': typeof StockCodeRoute
+  '/stock/etf': typeof StockEtfRoute
   '/tech/digest': typeof TechDigestRoute
   '/econ/': typeof EconIndexRoute
   '/issue/': typeof IssueIndexRoute
@@ -113,6 +122,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/stock/$code'
+    | '/stock/etf'
     | '/tech/digest'
     | '/econ/'
     | '/issue/'
@@ -125,6 +135,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/stock/$code'
+    | '/stock/etf'
     | '/tech/digest'
     | '/econ'
     | '/issue'
@@ -137,6 +148,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/stock/$code'
+    | '/stock/etf'
     | '/tech/digest'
     | '/econ/'
     | '/issue/'
@@ -150,6 +162,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   StockCodeRoute: typeof StockCodeRoute
+  StockEtfRoute: typeof StockEtfRoute
   TechDigestRoute: typeof TechDigestRoute
   EconIndexRoute: typeof EconIndexRoute
   IssueIndexRoute: typeof IssueIndexRoute
@@ -197,6 +210,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StockCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/stock/etf': {
+      id: '/stock/etf'
+      path: '/stock/etf'
+      fullPath: '/stock/etf'
+      preLoaderRoute: typeof StockEtfRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tech/': {
       id: '/tech/'
       path: '/tech'
@@ -238,6 +258,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   StockCodeRoute: StockCodeRoute,
+  StockEtfRoute: StockEtfRoute,
   TechDigestRoute: TechDigestRoute,
   EconIndexRoute: EconIndexRoute,
   IssueIndexRoute: IssueIndexRoute,
