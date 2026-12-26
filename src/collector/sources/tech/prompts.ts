@@ -70,7 +70,7 @@ results は記事ごとの要素を直接並べた配列にする。items など
 
 ${UNTRUSTED_INPUT_NOTICE}`;
 
-export function buildSummaryPrompt(batch: readonly Pick<Article, 'source' | 'category' | 'originalTitle'>[]): string {
+export function buildSummaryPrompt(batch: readonly Pick<Article, 'source' | 'category' | 'originalTitle' | 'excerpt'>[]): string {
   return batch
     .map((a, i) =>
       JSON.stringify({
@@ -78,6 +78,7 @@ export function buildSummaryPrompt(batch: readonly Pick<Article, 'source' | 'cat
         source: sanitizeForPrompt(a.source),
         hint: a.category,
         title: sanitizeForPrompt(a.originalTitle),
+        ...(a.excerpt ? { summary: sanitizeForPrompt(a.excerpt) } : {}),
       }),
     )
     .join('\n');

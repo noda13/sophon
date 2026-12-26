@@ -21,7 +21,7 @@ export interface EolProduct {
   label: string;
 }
 
-export const ACTIVE_CYCLES_PER_PRODUCT = 3;
+export const ENDED_CYCLE_KEEP_DAYS = 180;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 // endoflife.date は cycle を数値で返す製品がある。eol: true は日付なしで終了済みの意味。
@@ -39,18 +39,18 @@ export function computeDaysLeft(eol: string | false, today: Date): number {
   return Math.min(days, EOL_NO_DATE_DAYS - 1);
 }
 
-// 無期限のサポート（eol: false）を先頭に、その後は EOL が遠い順に並べて上位だけ残す。
-export function selectActiveCycles(cycles: readonly EndOfLifeCycle[], today: Date, limit = ACTIVE_CYCLES_PER_PRODUCT): EndOfLifeCycle[] {
+// eol: true は終了日が分からないので、残す期間を判定できず落とす。
+// 無期限のサポート（eol: false）を先頭に、その後は EOL が遠い順に並べる。
+export function selectActiveCycles(cycles: readonly EndOfLifeCycle[], today: Date): EndOfLifeCycle[] {
   const eolTime = (c: EndOfLifeCycle) => new Date(c.eol as string).getTime();
   return cycles
-    .filter((c) => c.eol === false || (typeof c.eol === 'string' && eolTime(c) > today.getTime()))
+    .filter((c) => c.eol !== true && computeDaysLeft(c.eol, today) >= -ENDED_CYCLE_KEEP_DAYS)
     .sort((a, b) => {
       if (a.eol === false && b.eol === false) return 0;
       if (a.eol === false) return -1;
       if (b.eol === false) return 1;
       return eolTime(b) - eolTime(a);
-    })
-    .slice(0, limit);
+    });
 }
 
 export function toEolItems(label: string, cycles: readonly EndOfLifeCycle[], today: Date): EolItem[] {
@@ -63,12 +63,12 @@ export function toEolItems(label: string, cycles: readonly EndOfLifeCycle[], tod
   }));
 }
 
-// 取得に失敗した製品は前回の値を引き継ぐ。ただし日数は今日の時点に計算し直し、すでに EOL の cycle は落とす。
+// 取得に失敗した製品は前回の値を引き継ぐ。ただし日数は今日の時点に計算し直し、終了から日が経った cycle は落とす。
 export function carryForward(prev: readonly EolItem[], label: string, today: Date): EolItem[] {
   return prev
     .filter((item) => item.product === label)
     .map((item) => ({ ...item, daysLeft: computeDaysLeft(item.eol, today) }))
-    .filter((item) => item.daysLeft >= 0);
+    .filter((item) => item.daysLeft >= -ENDED_CYCLE_KEEP_DAYS);
 }
 
 export interface CollectEolOptions {
@@ -90,7 +90,7 @@ const DEFAULT_TIMEOUT_MS = 10_000;
 const DEFAULT_RETRIES = 2;
 const DEFAULT_MIN_RETRY_DELAY_MS = 1_000;
 
-function isRetryable(error: Error): boolean {
+export function isRetryable(error: Error): boolean {
   if (error instanceof HttpStatusError) return error.status === 429 || error.status >= 500;
   return error instanceof TypeError || error.name === 'TimeoutError';
 }

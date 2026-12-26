@@ -18,7 +18,7 @@ describe('processInBatches', () => {
     const result = await processInBatches(items(25), async (b) => { sizes.push(b.length); }, { sleep });
     expect(sizes).toEqual([10, 10, 5]);
     expect(sleeps).toEqual([30_000, 30_000]);
-    expect(result).toEqual({ attempted: 25, failed: 0, batches: 3 });
+    expect(result).toEqual({ attempted: 25, failed: 0, batches: 3, allBatchesThrew: false });
   });
 
   it('caps the number of items at max (default 50)', async () => {
@@ -68,7 +68,7 @@ describe('processInBatches', () => {
     expect(sleeps).toHaveLength(2);
     expect(onBatchError).toHaveBeenCalledTimes(1);
     expect(onBatchError.mock.calls[0]?.[1]).toBe(1);
-    expect(result).toEqual({ attempted: 25, failed: 10, batches: 3 });
+    expect(result).toEqual({ attempted: 25, failed: 10, batches: 3, allBatchesThrew: false });
   });
 
   describe('with attemptsKey', () => {
@@ -85,7 +85,7 @@ describe('processInBatches', () => {
         for (const item of b) if (item.id % 2 === 0) item.summary = 'ok';
       }, opts(sleep));
       expect(list.map((i) => i.summaryAttempts)).toEqual([undefined, 1, undefined, 1]);
-      expect(result).toEqual({ attempted: 4, failed: 2, batches: 1 });
+      expect(result).toEqual({ attempted: 4, failed: 2, batches: 1, allBatchesThrew: false });
     });
 
     it('counts an attempt for every item of a batch that threw while another batch succeeded', async () => {
@@ -104,7 +104,7 @@ describe('processInBatches', () => {
       const result = await processInBatches(list, async () => { throw new Error('quota'); }, { ...opts(sleep), batchSize: 2, onBatchError: () => {} });
       expect(list.map((i) => i.summaryAttempts)).toEqual([undefined, 1, undefined]);
       expect('summaryAttempts' in list[0]!).toBe(false);
-      expect(result).toEqual({ attempted: 3, failed: 3, batches: 2 });
+      expect(result).toEqual({ attempted: 3, failed: 3, batches: 2, allBatchesThrew: true });
     });
 
     it('still counts attempts when only some batches threw', async () => {
@@ -155,6 +155,12 @@ describe('processInBatches', () => {
       expect(handler).not.toHaveBeenCalled();
     });
   });
+
+    it('does not report all batches thrown when there is no batch', async () => {
+      const { sleep } = setup();
+      const result = await processInBatches([] as Item[], async () => {}, { sleep });
+      expect(result).toEqual({ attempted: 0, failed: 0, batches: 0, allBatchesThrew: false });
+    });
 
   describe('signal', () => {
     it('stops before the next batch once aborted and rejects with the reason', async () => {

@@ -30,6 +30,11 @@ describe('filterArticles', () => {
     expect(filterArticles(all, { category: 'ai' }).map((a) => a.id)).toEqual(['b']);
   });
 
+  it('重要度で絞り込む', () => {
+    const items = [article('h', { importance: '高' }), article('m')];
+    expect(filterArticles(items, { importance: '高' }).map((a) => a.id)).toEqual(['h']);
+  });
+
   it('タイトル・要約・ソースを大文字小文字を区別せずに検索する', () => {
     expect(filterArticles(all, { q: 'llm' }).map((a) => a.id)).toEqual(['b']);
     expect(filterArticles(all, { q: '脆弱性' }).map((a) => a.id)).toEqual(['d']);

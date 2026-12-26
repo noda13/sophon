@@ -19,16 +19,18 @@ describe('computeDaysLeft', () => {
 });
 
 describe('selectActiveCycles', () => {
-  it('drops ended cycles, puts no-EOL first, then the furthest EOL, and keeps three', () => {
+  it('keeps every supported cycle and those ended within 180 days, no-EOL first then furthest EOL', () => {
     const cycles = [
       { cycle: '16', eol: '2025-04-30' },
+      { cycle: '17', eol: '2026-05-10' },
+      { cycle: '19', eol: '2026-05-11' },
       { cycle: '18', eol: '2027-04-30' },
       { cycle: '20', eol: '2028-04-30' },
       { cycle: '22', eol: '2029-04-30' },
       { cycle: '24', eol: false as const },
       { cycle: '14', eol: true },
     ];
-    expect(selectActiveCycles(cycles, today).map((c) => c.cycle)).toEqual(['24', '22', '20']);
+    expect(selectActiveCycles(cycles, today).map((c) => c.cycle)).toEqual(['24', '22', '20', '18', '19']);
   });
 });
 
@@ -44,12 +46,14 @@ describe('carryForward', () => {
   const prev: EolItem[] = [
     { product: 'Go', cycle: '1.24', eol: '2026-12-07', latest: '1.24.1', daysLeft: 99 },
     { product: 'Go', cycle: '1.22', eol: '2026-10-01', daysLeft: 3 },
+    { product: 'Go', cycle: '1.20', eol: '2026-05-01', daysLeft: 3 },
     { product: 'PHP', cycle: '8.3', eol: false, daysLeft: EOL_NO_DATE_DAYS },
   ];
 
-  it('recomputes daysLeft for the product and drops cycles that have since ended', () => {
+  it('recomputes daysLeft for the product and drops cycles ended more than 180 days ago', () => {
     expect(carryForward(prev, 'Go', today)).toEqual([
       { product: 'Go', cycle: '1.24', eol: '2026-12-07', latest: '1.24.1', daysLeft: 30 },
+      { product: 'Go', cycle: '1.22', eol: '2026-10-01', daysLeft: -37 },
     ]);
   });
 });

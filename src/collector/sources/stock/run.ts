@@ -1,25 +1,33 @@
 import { readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  AdjustmentsFileSchema,
+  PerformanceFileSchema,
+  PerformanceStateSchema,
   RankingFileSchema,
   StockDetailSchema,
   StocksFileSchema,
   StrategiesFileSchema,
+  type Adjustment,
+  type RankingRow,
   type StockMetrics,
   type StrategyScore,
 } from '../../../shared/schema/stock';
 import type { CollectorSource, RunContext, RunResult } from '../../core/source';
-import { jsonFile, writeJsonBatch, type JsonFile } from '../../core/io';
+import { jsonFile, readJson, writeJsonBatch, type JsonFile } from '../../core/io';
 import { createJQuantsClient, fetchMarketData } from './jquants';
+import { updateAdjustments } from './adjustments';
 import { buildStockDetail, buildStockMetrics } from './metrics';
+import { updatePerformance } from './performance';
 import { activeStrategies, strategies } from './strategies';
 
 const RANKING_LIMIT = 200;
 const DETAIL_DIR = 'stocks';
+const MAX_NULL_RATIO = 0.3;
 // Codes become file names, so anything outside J-Quants' 4-character alphanumeric form is dropped.
 const CODE_PATTERN = /^[0-9A-Z]{4}$/;
 
-const emptyCounts = () => ({ stocks: 0, rankings: 0, details: 0, apiCalls: 0 });
+const emptyCounts = () => ({ stocks: 0, rankings: 0, details: 0, performancePoints: 0, apiCalls: 0 });
 
 function requestIntervalFrom(env: NodeJS.ProcessEnv): number | undefined {
   const raw = Number(env.JQUANTS_REQ_INTERVAL_MS);
@@ -41,6 +49,20 @@ export function removeStaleDetails(dir: string, keep: Set<string>): void {
   }
 }
 
+function removeInactiveRankings(dir: string): void {
+  for (const { meta } of strategies) {
+    if (!meta.active) rmSync(join(dir, `ranking-${meta.id}.json`), { force: true });
+  }
+}
+
+function qualityErrors(metrics: StockMetrics[]): string[] {
+  return (['profit', 'equity'] as const).flatMap((field) => {
+    const missing = metrics.filter((m) => m[field] === null).length;
+    if (missing <= metrics.length * MAX_NULL_RATIO) return [];
+    return [`${field} is null for ${missing} of ${metrics.length} stocks`];
+  });
+}
+
 export async function run(ctx: RunContext): Promise<RunResult> {
   const apiKey = ctx.env.JQUANTS_API_KEY;
   if (!apiKey) {
@@ -48,24 +70,41 @@ export async function run(ctx: RunContext): Promise<RunResult> {
   }
 
   const client = createJQuantsClient({ apiKey, requestIntervalMs: requestIntervalFrom(ctx.env), signal: ctx.signal });
-  const market = await fetchMarketData(client, {
-    now: ctx.now,
-    signal: ctx.signal,
-    log: (line) => console.log(`  stock: ${line}`),
-  });
+  const prevAdjustments = readJson(ctx.dir, 'adjustments.json', AdjustmentsFileSchema.nullable(), null);
+  const log = (line: string) => console.log(`  stock: ${line}`);
+  const market = await fetchMarketData(client, { now: ctx.now, signal: ctx.signal, log });
   ctx.signal?.throwIfAborted();
+  const adjustments = await updateAdjustments({
+    prev: prevAdjustments,
+    client,
+    priceDate: market.priceDate,
+    signal: ctx.signal,
+    log,
+  });
+  const fetchErrors = [...market.errors, ...adjustments.errors];
+  const adjustmentsByCode = new Map<string, Adjustment[]>();
+  for (const entry of adjustments.file.entries) {
+    const list = adjustmentsByCode.get(entry.code);
+    if (list) list.push(entry);
+    else adjustmentsByCode.set(entry.code, [entry]);
+  }
 
   const stocks = market.stocks.filter((s) => CODE_PATTERN.test(s.code));
   const allMetrics: StockMetrics[] = [];
   for (const info of stocks) {
-    const m = buildStockMetrics(info, market.statements.get(info.code) ?? [], market.prices.get(info.code));
+    const m = buildStockMetrics(
+      info,
+      market.statements.get(info.code) ?? [],
+      market.prices.get(info.code),
+      adjustmentsByCode.get(info.code),
+    );
     if (m) allMetrics.push(m);
   }
   ctx.signal?.throwIfAborted();
   if (allMetrics.length === 0) {
     return {
-      counts: { ...emptyCounts(), apiCalls: market.apiCalls },
-      errors: [...market.errors, 'no stock had both a statement and a price; stock data was left unchanged'],
+      counts: { ...emptyCounts(), apiCalls: client.requestCount },
+      errors: [...fetchErrors, 'no stock had both a statement and a price; stock data was left unchanged'],
     };
   }
 
@@ -77,12 +116,31 @@ export async function run(ctx: RunContext): Promise<RunResult> {
       strategies.map((s) => s.meta),
     ),
     'stocks.json': jsonFile(StocksFileSchema, allMetrics),
+    'adjustments.json': jsonFile(AdjustmentsFileSchema, adjustments.file),
   };
+  const rankings: Record<string, RankingRow[]> = {};
   for (const strategy of active) {
-    files[`ranking-${strategy.meta.id}.json`] = jsonFile(
-      RankingFileSchema,
-      strategy.rank(allMetrics, { limit: RANKING_LIMIT, now: ctx.now }),
-    );
+    const rows = strategy
+      .rank(allMetrics, { limit: RANKING_LIMIT, now: ctx.now })
+      .map((row) => ({ ...row, priceDate: market.priceDate }));
+    rankings[strategy.meta.id] = rows;
+    files[`ranking-${strategy.meta.id}.json`] = jsonFile(RankingFileSchema, rows);
+  }
+
+  const prevFile = readJson(ctx.dir, 'performance.json', PerformanceFileSchema.nullable(), null);
+  const prevState = readJson(ctx.dir, 'performance-state.json', PerformanceStateSchema.nullable(), null);
+  // 無効な戦略の picks が残る記録は誤った利益計算による選定なので、連鎖させず基準 100 から記録し直す
+  const stale = Object.keys(prevState?.picks ?? {}).some((id) => !active.some((s) => s.meta.id === id));
+  const performance = updatePerformance({
+    prevFile: stale ? null : prevFile,
+    prevState: stale ? null : prevState,
+    rankings,
+    prices: market.prices,
+    priceDate: market.priceDate,
+  });
+  if (performance) {
+    files['performance.json'] = jsonFile(PerformanceFileSchema, performance.file);
+    files['performance-state.json'] = jsonFile(PerformanceStateSchema, performance.state);
   }
 
   const detailFiles = new Set<string>();
@@ -96,7 +154,17 @@ export async function run(ctx: RunContext): Promise<RunResult> {
     detailFiles.add(name);
     files[`${DETAIL_DIR}/${name}`] = jsonFile(
       StockDetailSchema,
-      buildStockDetail(info, statements, market.prices.get(info.code), scores, ctx.now),
+      {
+        ...buildStockDetail(
+          info,
+          statements,
+          market.prices.get(info.code),
+          scores,
+          ctx.now,
+          adjustmentsByCode.get(info.code),
+        ),
+        priceDate: market.priceDate,
+      },
     );
   }
 
@@ -104,15 +172,20 @@ export async function run(ctx: RunContext): Promise<RunResult> {
   writeJsonBatch(ctx.dir, files);
   ctx.signal?.throwIfAborted();
   removeStaleDetails(ctx.dir, detailFiles);
+  removeInactiveRankings(ctx.dir);
+
+  const quality = qualityErrors(allMetrics);
 
   return {
     counts: {
       stocks: allMetrics.length,
       rankings: active.length,
       details: detailFiles.size,
-      apiCalls: market.apiCalls,
+      performancePoints: performance?.file.benchmark.length ?? 0,
+      apiCalls: client.requestCount,
     },
-    errors: market.errors,
+    errors: [...fetchErrors, ...quality],
+    forceFailed: quality.length > 0,
   };
 }
 

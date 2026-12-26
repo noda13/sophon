@@ -1,11 +1,14 @@
+import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { Pagination } from '../../ui/Pagination';
 import { Disclaimer } from '../../ui/Disclaimer';
 import { EmptyState } from '../../ui/EmptyState';
 import { FreshnessBadge } from '../../ui/FreshnessBadge';
 import { Loading } from '../../ui/Loading';
+import { PerformanceChart } from '../../features/stock/components/PerformanceChart';
 import { RankingFilters } from '../../features/stock/components/RankingFilters';
 import { RankingTable } from '../../features/stock/components/RankingTable';
+import { PriceDateNote } from '../../features/stock/components/PriceDateNote';
 import { StockError } from '../../features/stock/components/StockError';
 import { StrategySelector } from '../../features/stock/components/StrategySelector';
 import { DEFAULT_STRATEGY, rankingSearchSchema } from '../../features/stock/composables/rankingSearch';
@@ -21,6 +24,8 @@ export const Route = createFileRoute('/stock/')({
   loader: async ({ context: { queryClient }, deps }) => {
     // 鮮度の表示は補助情報なので、取得に失敗してもページは出す
     void queryClient.prefetchQuery(stockQueryOptions.meta());
+    // 成績は collector が初回に書くまで 404 になるので、失敗してもページは出す
+    void queryClient.prefetchQuery(stockQueryOptions.performance());
     await Promise.all([
       queryClient.ensureQueryData(stockQueryOptions.strategies()),
       queryClient.ensureQueryData(stockQueryOptions.ranking(deps.strategy)),
@@ -34,6 +39,7 @@ export const Route = createFileRoute('/stock/')({
 function StockRankingPage() {
   const ranking = useRanking(Route);
   const freshness = useStockFreshness();
+  const performance = useQuery(stockQueryOptions.performance());
 
   if (ranking.isPending) return <Loading />;
   if (ranking.error) return <StockError title={t('fetchError')} error={ranking.error} />;
@@ -56,6 +62,7 @@ function StockRankingPage() {
         {ranking.strategyMeta?.description && (
           <p className="mt-1 text-sm text-fg-muted">{ranking.strategyMeta.description}</p>
         )}
+        <PriceDateNote priceDate={ranking.priceDate} />
       </div>
 
       {ranking.sourceCount === 0 ? (
@@ -90,6 +97,8 @@ function StockRankingPage() {
           </p>
         </>
       )}
+
+      {performance.data && <PerformanceChart performance={performance.data} strategies={ranking.strategies} />}
     </div>
   );
 }

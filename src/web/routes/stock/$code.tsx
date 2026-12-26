@@ -4,6 +4,7 @@ import { FreshnessBadge } from '../../ui/FreshnessBadge';
 import { Loading } from '../../ui/Loading';
 import { ExternalLinks } from '../../features/stock/components/ExternalLinks';
 import { FinancialChart } from '../../features/stock/components/FinancialChart';
+import { PriceDateNote } from '../../features/stock/components/PriceDateNote';
 import { StockError } from '../../features/stock/components/StockError';
 import { StockProfileCard } from '../../features/stock/components/StockProfileCard';
 import { StrategyScoreCard } from '../../features/stock/components/StrategyScoreCard';
@@ -42,6 +43,7 @@ function StockDetailPage() {
         {t('backToRanking')}
       </Link>
 
+      <PriceDateNote priceDate={detail.priceDate} />
       <StockProfileCard profile={detail.profile} snapshot={detail.latestSnapshot} />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
