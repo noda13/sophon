@@ -5,6 +5,9 @@ export const ETF_CATEGORIES = ['index', 'dividend', 'reit', 'bond', 'gold'] as c
 export const EtfMarketSchema = z.enum(ETF_MARKETS);
 export const EtfCategorySchema = z.enum(ETF_CATEGORIES);
 
+// 公開済みの etf.json には分配金込みの項目がない
+const addedReturn = z.number().nullable().default(null);
+
 // 利回り・騰落率・下落率・値動きは小数（0.05 = 5%）。expenseRatioPct だけは公表値の % をそのまま持つ
 export const EtfSchema = z.object({
   code: z.string(),
@@ -20,6 +23,12 @@ export const EtfSchema = z.object({
   returnJpy1y: z.number().nullable(),
   returnJpy3y: z.number().nullable(),
   returnJpy5y: z.number().nullable(),
+  totalReturn1y: addedReturn,
+  totalReturn3y: addedReturn,
+  totalReturn5y: addedReturn,
+  totalReturnJpy1y: addedReturn,
+  totalReturnJpy3y: addedReturn,
+  totalReturnJpy5y: addedReturn,
   maxDrawdown: z.number().nullable(),
   volatility: z.number().nullable(),
   expenseRatioPct: z.number().nullable(),

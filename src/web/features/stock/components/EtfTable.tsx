@@ -38,14 +38,37 @@ function ExpenseRatio({ etf }: { etf: Etf }) {
   );
 }
 
-const NUMBERS: Array<{ id: string; label: string; value: (e: Etf) => number | null; cell: (e: Etf) => ReactNode }> = [
+interface NumberColumn {
+  id: string;
+  label: string;
+  value: (e: Etf) => number | null;
+  cell: (e: Etf) => ReactNode;
+}
+
+const DEFAULT_SORT = 'jpy5';
+
+const totalReturnColumn = (
+  id: string,
+  label: string,
+  total: (e: Etf) => number | null,
+  usd: (e: Etf) => number | null,
+): NumberColumn => ({
+  id,
+  label,
+  value: total,
+  cell: (e) => (
+    <>
+      {signed(total(e))}
+      {e.market === 'US' && <span className="block text-xs text-fg-muted">ドル {signed(usd(e))}</span>}
+    </>
+  ),
+});
+
+const NUMBERS: NumberColumn[] = [
   { id: 'yield', label: '分配利回り', value: (e) => e.distributionYield, cell: (e) => percent(e.distributionYield, 2) },
-  { id: 'r1', label: '1年', value: (e) => e.return1y, cell: (e) => signed(e.return1y) },
-  { id: 'r3', label: '3年', value: (e) => e.return3y, cell: (e) => signed(e.return3y) },
-  { id: 'r5', label: '5年', value: (e) => e.return5y, cell: (e) => signed(e.return5y) },
-  { id: 'jpy1', label: '1年(円)', value: (e) => e.returnJpy1y, cell: (e) => signed(e.returnJpy1y) },
-  { id: 'jpy3', label: '3年(円)', value: (e) => e.returnJpy3y, cell: (e) => signed(e.returnJpy3y) },
-  { id: 'jpy5', label: '5年(円)', value: (e) => e.returnJpy5y, cell: (e) => signed(e.returnJpy5y) },
+  totalReturnColumn('jpy1', '1年(円)', (e) => e.totalReturnJpy1y, (e) => e.totalReturn1y),
+  totalReturnColumn('jpy3', '3年(円)', (e) => e.totalReturnJpy3y, (e) => e.totalReturn3y),
+  totalReturnColumn('jpy5', '5年(円)', (e) => e.totalReturnJpy5y, (e) => e.totalReturn5y),
   { id: 'drawdown', label: '最大下落率', value: (e) => e.maxDrawdown, cell: (e) => percent(e.maxDrawdown) },
   { id: 'volatility', label: '値動き(年率)', value: (e) => e.volatility, cell: (e) => percent(e.volatility) },
   { id: 'fee', label: '信託報酬', value: (e) => e.expenseRatioPct, cell: (e) => <ExpenseRatio etf={e} /> },
@@ -88,7 +111,13 @@ interface EtfTableProps {
 
 export function EtfTable({ etfs, search, setSearch }: EtfTableProps) {
   // 対象は数十本なので 1 ページに収める
-  const table = useDataTable(etfs, columns, { search, setSearch, defaultPageSize: 100 });
+  // 廃止した列を指す古い URL も既定の並びにする
+  const known = search.sort === 'name' || CELLS.has(search.sort ?? '');
+  const table = useDataTable(etfs, columns, {
+    search: known ? search : { ...search, sort: DEFAULT_SORT, desc: true },
+    setSearch,
+    defaultPageSize: 100,
+  });
 
   const headers = table.getHeaderGroups().flatMap((group) =>
     group.headers.map((header) => {

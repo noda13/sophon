@@ -58,11 +58,11 @@ function EtfList() {
       <div>
         <h1 className="text-xl font-semibold">ETF 比較</h1>
         <p className="mt-1 text-sm text-fg-muted">
-          騰落率・最大下落率・値動きは分配金を含まない価格で計算しています。分配利回りは直近 12
-          か月の分配金合計 ÷ 現在値（税引前）です。
+          騰落率は円換算で、分配金込み、税引き前です（分配金を権利落ち日の終値で再投資して計算）。米国 ETF
+          の下段はドル建てで、円換算との差は為替の動きです。分配利回りは直近 12 か月の分配金合計 ÷ 現在値（税引き前）です。
         </p>
         <p className="mt-1 text-sm text-fg-muted">
-          「(円)」は円換算の騰落率です（国内 ETF は同じ値）。最大下落率と値動きは直近 5 年で、期間が足りないものは「—」です。
+          最大下落率と値動きは分配金を含まない現地通貨の価格で、直近 5 年を計算しています。期間が足りないものは「—」です。
         </p>
         {priceDate && <p className="mt-1 text-xs text-fg-muted">株価基準日 {priceDate}</p>}
       </div>

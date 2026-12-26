@@ -20,6 +20,10 @@ const START_TOLERANCE_DAYS = 10;
 // 分割比がこれに満たないと、値動きと区別できない
 const MIN_SPLIT_RATIO = 1.5;
 const MAX_DAILY_RATIO = 1.67;
+// 1 回の分配金が価格のこの割合を超えるのは、分割前の金額が残っている場合
+const MAX_DIVIDEND_YIELD = 0.05;
+// Yahoo は同じ分配金を数日ずらして二重に載せることがある
+const DUPLICATE_DIVIDEND_DAYS = 5;
 
 interface ChartResult {
   meta?: { regularMarketPrice?: number; gmtoffset?: number };
@@ -36,9 +40,14 @@ export interface Point {
   close: number;
 }
 
+export interface Dividend {
+  date: string;
+  amount: number;
+}
+
 export interface Series {
   points: Point[];
-  dividends: Array<{ date: string; amount: number }>;
+  dividends: Dividend[];
 }
 
 const near = (value: number, target: number) => value > target * 0.75 && value < target * 1.33;
@@ -63,6 +72,40 @@ export function repairSplits(points: readonly Point[], anchor: number, ratios: r
   return out;
 }
 
+/** 分配金を補正後の価格と同じ、分割調整後の基準に揃える。 */
+export function normalizeDividends(
+  dividends: readonly Dividend[],
+  points: readonly Point[],
+  splits: ReadonlyArray<{ date: string; ratio: number }>,
+): Dividend[] {
+  const out: Dividend[] = [];
+  for (const { date, amount } of [...dividends].sort((a, b) => a.date.localeCompare(b.date))) {
+    const close = points.find((p) => p.date >= date)?.close;
+    const ratio = splits.filter((s) => s.date > date).reduce((a, s) => a * s.ratio, 1);
+    const unadjusted =
+      close !== undefined && amount / close > MAX_DIVIDEND_YIELD && amount / ratio / close <= MAX_DIVIDEND_YIELD;
+    const next = { date, amount: unadjusted ? amount / ratio : amount };
+    const prev = out.at(-1);
+    const duplicated =
+      prev !== undefined &&
+      date <= shiftDate(prev.date, { days: DUPLICATE_DIVIDEND_DAYS }) &&
+      Math.abs(next.amount / prev.amount - 1) < 0.01;
+    if (!duplicated) out.push(next);
+  }
+  return out;
+}
+
+/** 分配金を権利落ち日の終値で再投資した場合の価格系列。 */
+function reinvest(points: readonly Point[], dividends: readonly Dividend[]): Point[] {
+  const pending = [...dividends].sort((a, b) => a.date.localeCompare(b.date));
+  let units = 1;
+  let next = 0;
+  return points.map(({ date, close }) => {
+    for (; next < pending.length && pending[next]!.date <= date; next++) units *= 1 + pending[next]!.amount / close;
+    return { date, close: close * units };
+  });
+}
+
 function parseSeries(result: ChartResult | undefined): Series {
   const price = result?.meta?.regularMarketPrice;
   const offset = result?.meta?.gmtoffset ?? 0;
@@ -73,11 +116,17 @@ function parseSeries(result: ChartResult | undefined): Series {
     return typeof close === 'number' && close > 0 ? [{ date: day(t), close }] : [];
   });
   if (typeof price !== 'number' || raw.length === 0) throw new YahooPayloadError('no price in response');
-  const ratios = Object.values(result?.events?.splits ?? {}).map((s) => s.numerator / s.denominator);
-  return {
-    points: repairSplits(raw, price, ratios),
-    dividends: Object.values(result?.events?.dividends ?? {}).map((d) => ({ date: day(d.date), amount: d.amount })),
-  };
+  const splits = Object.values(result?.events?.splits ?? {}).map((s) => ({
+    date: day(s.date),
+    ratio: s.numerator / s.denominator,
+  }));
+  const points = repairSplits(
+    raw,
+    price,
+    splits.map((s) => s.ratio),
+  );
+  const dividends = Object.values(result?.events?.dividends ?? {}).map((d) => ({ date: day(d.date), amount: d.amount }));
+  return { points, dividends: normalizeDividends(dividends, points, splits) };
 }
 
 function shiftDate(date: string, { years = 0, days = 0 }): string {
@@ -135,9 +184,10 @@ export function computeMetrics(series: Series, market: EtfEntry['market'], fx: r
   // 下落率と値動きは、期間が揃わないと銘柄間で比べられない
   const from5y = startIndex(points, 5);
   const window = from5y === undefined ? null : points.slice(from5y);
-  const jpy = (years: number) => {
-    if (market === 'JP') return periodReturn(points, years);
-    return fx ? periodReturn(points, years, fx) : null;
+  const total = reinvest(points, dividends);
+  const jpy = (series: readonly Point[], years: number) => {
+    if (market === 'JP') return periodReturn(series, years);
+    return fx ? periodReturn(series, years, fx) : null;
   };
   return {
     price: last.close,
@@ -146,9 +196,15 @@ export function computeMetrics(series: Series, market: EtfEntry['market'], fx: r
     return1y: periodReturn(points, 1),
     return3y: periodReturn(points, 3),
     return5y: periodReturn(points, 5),
-    returnJpy1y: jpy(1),
-    returnJpy3y: jpy(3),
-    returnJpy5y: jpy(5),
+    returnJpy1y: jpy(points, 1),
+    returnJpy3y: jpy(points, 3),
+    returnJpy5y: jpy(points, 5),
+    totalReturn1y: periodReturn(total, 1),
+    totalReturn3y: periodReturn(total, 3),
+    totalReturn5y: periodReturn(total, 5),
+    totalReturnJpy1y: jpy(total, 1),
+    totalReturnJpy3y: jpy(total, 3),
+    totalReturnJpy5y: jpy(total, 5),
     maxDrawdown: window && maxDrawdown(window),
     volatility: window && annualVolatility(window),
   };
@@ -194,6 +250,9 @@ export async function collectEtfs(
       metrics.returnJpy1y = old.returnJpy1y;
       metrics.returnJpy3y = old.returnJpy3y;
       metrics.returnJpy5y = old.returnJpy5y;
+      metrics.totalReturnJpy1y = old.totalReturnJpy1y;
+      metrics.totalReturnJpy3y = old.totalReturnJpy3y;
+      metrics.totalReturnJpy5y = old.totalReturnJpy5y;
     }
     return { ...info, ...metrics };
   });
