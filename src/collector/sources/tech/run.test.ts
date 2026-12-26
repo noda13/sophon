@@ -364,6 +364,8 @@ describe('runTech with an LLM key', () => {
     server.use(
       http.get('https://feeds.test/a.xml', () => manyItems('a')),
       http.get('https://feeds.test/a2.xml', () => manyItems('a2')),
+      http.get('https://feeds.test/a3.xml', () => manyItems('a3')),
+      http.get('https://feeds.test/a4.xml', () => manyItems('a4')),
       http.post(GROQ_URL, async ({ request }) => {
         const body = (await request.json()) as GroqBody;
         return isDigestRequest(body) ? digestReply() : summarizeAll(body);
@@ -372,16 +374,18 @@ describe('runTech with an LLM key', () => {
     const manyFeeds: TechFeed[] = [
       { url: 'https://feeds.test/a.xml', source: 'feed-a', hint: 'trend' },
       { url: 'https://feeds.test/a2.xml', source: 'feed-a2', hint: 'trend' },
+      { url: 'https://feeds.test/a3.xml', source: 'feed-a3', hint: 'trend' },
+      { url: 'https://feeds.test/a4.xml', source: 'feed-a4', hint: 'trend' },
       { url: 'https://feeds.test/b.xml', source: 'feed-b', hint: 'security' },
     ];
 
     const result = await runTech(ctx(llmEnv), { ...fast, feeds: manyFeeds });
 
-    expect(result.counts).toMatchObject({ summarized: 50, summaryFailed: 0 });
+    expect(result.counts).toMatchObject({ summarized: 100, summaryFailed: 0 });
     const articles = readArticles();
-    expect(articles).toHaveLength(61);
+    expect(articles).toHaveLength(121);
     expect(articles.find((a) => a.originalTitle === 'Gamma CVE')!.summaryJa).not.toBe('');
-    expect(articles.filter((a) => a.summaryJa === '')).toHaveLength(11);
+    expect(articles.filter((a) => a.summaryJa === '')).toHaveLength(21);
   });
 
   it('adopts the valid entries when one entry violates an enum', async () => {

@@ -30,6 +30,7 @@ describe('normalizeCategory', () => {
   it('keeps valid categories, tolerating case and whitespace', () => {
     expect(normalizeCategory('aging_care')).toBe('aging_care');
     expect(normalizeCategory(' Education ')).toBe('education');
+    expect(normalizeCategory('out_of_scope')).toBe('out_of_scope');
   });
 
   it('falls back to governance for anything else', () => {

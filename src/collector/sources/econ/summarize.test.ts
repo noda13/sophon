@@ -121,10 +121,10 @@ describe('summarize', () => {
     expect(sleep).toHaveBeenCalledTimes(2);
   });
 
-  it('processes at most 50 articles per run', async () => {
+  it('processes at most 100 articles per run', async () => {
     respondWith([]);
-    await summarize(Array.from({ length: 80 }, (_, i) => article(i)));
-    expect(generateMock).toHaveBeenCalledTimes(5);
+    await summarize(Array.from({ length: 130 }, (_, i) => article(i)));
+    expect(generateMock).toHaveBeenCalledTimes(10);
   });
 
   it('rejects a response that is not an object with a results array', async () => {
@@ -151,7 +151,7 @@ describe('summarize', () => {
 
     it('caps attempted at the per-run limit', async () => {
       respondWith([]);
-      expect(await summarize(Array.from({ length: 80 }, (_, i) => article(i)))).toMatchObject({ attempted: 50, failed: 50 });
+      expect(await summarize(Array.from({ length: 130 }, (_, i) => article(i)))).toMatchObject({ attempted: 100, failed: 100 });
     });
   });
 

@@ -205,6 +205,18 @@ describe('assess', () => {
     expect(generateMock.mock.calls[0]![2]).toMatchObject({ maxOutputTokens: 4096, signal: controller.signal });
   });
 
+  it('puts the most relevant of the newest 50 news into the prompt', async () => {
+    respondWith([llmEntry('technology', 80)]);
+    const list = Array.from({ length: 60 }, (_, i) => news(`n${i}`));
+    list[30]!.relevanceScore = 90;
+    list[55]!.relevanceScore = 100;
+    await assess(list, [], []);
+    const ids = [...(generateMock.mock.calls[0]![1] as string).matchAll(/\[id:(n\d+)\]/g)].map((m) => m[1]);
+    expect(ids).toHaveLength(20);
+    expect(ids.slice(0, 2)).toEqual(['n30', 'n0']);
+    expect(ids).not.toContain('n55');
+  });
+
   it('uses the LLM score unchanged when no quantitative signal exists', async () => {
     respondWith([llmEntry('technology', 80), llmEntry('currency_finance', 64)]);
     const results = await assess([], [], []);

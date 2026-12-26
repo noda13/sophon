@@ -43,7 +43,8 @@ export const CLASSIFY_SYSTEM = `あなたは社会課題アナリストです。
 各記事について:
 - index: 入力で与えられた index をそのまま返す
 - summaryJa: 日本語で2-3文。課題の本質（誰が何に困っているか）を明確に
-- category: 以下から1つ選択: employment_economy, healthcare_welfare, education, childcare_family, aging_care, governance, environment_disaster, community_regional
+- category: 以下から1つ選択: employment_economy, healthcare_welfare, education, childcare_family, aging_care, governance, environment_disaster, community_regional, out_of_scope
+  out_of_scope は社会課題ではないもの（製品の宣伝、芸能、スポーツ、個人の雑談など）に使う
 - severityScore: 課題の深刻度・影響範囲 (0-100)
 - urgencyScore: 対処の緊急性 (0-100)
 - appifiabilityScore: アプリ/ソフトウェアで解決・支援できる可能性 (0-100)

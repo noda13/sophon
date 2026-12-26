@@ -55,4 +55,10 @@ describe('toIdeas', () => {
     expect(ideas.map((i) => i.id)).toEqual(['a']);
     expect(IdeasFileSchema.safeParse(ideas).success).toBe(true);
   });
+
+  it('excludes out-of-scope issues from ideas and idea generation', () => {
+    const issue = { ...withIdea('a', 90), category: 'out_of_scope' as const };
+    expect(toIdeas([issue])).toEqual([]);
+    expect(isIdeaTarget({ ...issue, ideaGeneratedAt: null })).toBe(false);
+  });
 });

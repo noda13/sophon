@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { IssueCategorySchema, type Idea, type Issue } from '../../../../shared/schema/issue';
+import { IssueCategorySchema, OUT_OF_SCOPE_CATEGORY, type Idea, type Issue } from '../../../../shared/schema/issue';
 
 export const CategoryFilterSchema = z.union([IssueCategorySchema, z.literal('none')]);
 export type CategoryFilter = z.infer<typeof CategoryFilterSchema>;
@@ -49,6 +49,7 @@ export function filterItems<T extends Pick<Issue, 'category' | 'sourceType' | 'd
   { category, sourceType, difficulty }: IssueFilter,
 ): T[] {
   return items.filter((item) => {
+    if (item.category === OUT_OF_SCOPE_CATEGORY) return false;
     if (category === 'none' ? item.category !== '' : category !== undefined && item.category !== category) return false;
     if (sourceType !== undefined && item.sourceType !== sourceType) return false;
     if (difficulty !== undefined && item.difficulty !== difficulty) return false;
