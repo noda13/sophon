@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { annualProfit, buildStockDetail, buildStockMetrics, computeMetrics, computeNetCash } from './metrics';
+import { buildStockDetail, buildStockMetrics, computeMetrics, computeNetCash, trailingTotal } from './metrics';
 import type { StatementRaw } from './jquants';
 describe('computeNetCash', () => {
   it('returns null when currentAssets is null', () => {
@@ -16,6 +16,13 @@ describe('computeNetCash', () => {
 
   it('returns null when all balance-sheet fields are null (missing data scenario)', () => {
     expect(computeNetCash({ marketCap: 1000, currentAssets: null, totalAssets: null, equity: null, profit: null })).toBeNull();
+  });
+
+  it('substitutes cash for missing current assets', () => {
+    const inputs = { marketCap: 1000, currentAssets: null, totalAssets: 500, equity: 300, profit: null };
+    expect(computeNetCash({ ...inputs, cashAndEquivalents: 250 })).toBe(50);
+    expect(computeNetCash({ ...inputs, currentAssets: 400, cashAndEquivalents: 250 })).toBe(200);
+    expect(computeNetCash({ ...inputs, cashAndEquivalents: null })).toBeNull();
   });
 
   it('computes correctly when all fields are present', () => {
@@ -188,32 +195,32 @@ describe('buildStockMetrics / buildStockDetail', () => {
     });
   });
 
-  describe('annualProfit', () => {
+  describe('trailingTotal', () => {
     it('uses the FY profit when the latest period is a full year', () => {
-      expect(annualProfit([half(2024, 20), stmt({})])).toBe(50);
+      expect(trailingTotal([half(2024, 20), stmt({})], 'profit')).toBe(50);
     });
 
     it('adds the current cumulative quarter and subtracts the previous-year one', () => {
-      expect(annualProfit([half(2025, 30), stmt({}), half(2024, 20)])).toBe(60);
+      expect(trailingTotal([half(2025, 30), stmt({}), half(2024, 20)], 'profit')).toBe(60);
     });
 
     it('falls back to the last FY without a previous-year same period', () => {
-      expect(annualProfit([half(2025, 30), stmt({}), half(2024, 20, { typeOfCurrentPeriod: '1Q' })])).toBe(50);
+      expect(trailingTotal([half(2025, 30), stmt({}), half(2024, 20, { typeOfCurrentPeriod: '1Q' })], 'profit')).toBe(50);
     });
 
     it('is null without any FY or statement', () => {
-      expect(annualProfit([half(2025, 30), half(2024, 20)])).toBeNull();
-      expect(annualProfit([])).toBeNull();
+      expect(trailingTotal([half(2025, 30), half(2024, 20)], 'profit')).toBeNull();
+      expect(trailingTotal([], 'profit')).toBeNull();
     });
 
     it('is null when the only FY does not immediately precede the current fiscal year', () => {
-      expect(annualProfit([half(2026, 30), stmt({}), half(2025, 20)])).toBeNull();
+      expect(trailingTotal([half(2026, 30), stmt({}), half(2025, 20)], 'profit')).toBeNull();
     });
 
     it('takes the newest correction of a period without letting an old correction become the latest', () => {
       const lateFyFix = stmt({ profit: 70, disclosedDate: new Date('2025-12-01') });
       const fixed = half(2025, 40, { disclosedDate: new Date('2025-11-20') });
-      expect(annualProfit([stmt({}), lateFyFix, half(2024, 20), half(2025, 30), fixed])).toBe(90);
+      expect(trailingTotal([stmt({}), lateFyFix, half(2024, 20), half(2025, 30), fixed], 'profit')).toBe(90);
     });
 
     it('does not use an irregular fiscal period as a year', () => {
@@ -223,8 +230,8 @@ describe('buildStockMetrics / buildStockDetail', () => {
         fiscalYearStartDate: new Date('2025-04-01'),
         fiscalYearEndDate: new Date('2025-12-31'),
       });
-      expect(annualProfit([stmt({}), short])).toBe(50);
-      expect(annualProfit([short])).toBeNull();
+      expect(trailingTotal([stmt({}), short], 'profit')).toBe(50);
+      expect(trailingTotal([short], 'profit')).toBeNull();
 
       const afterShort = half(2026, 30, {
         periodStartDate: new Date('2026-01-01'),
@@ -232,7 +239,32 @@ describe('buildStockMetrics / buildStockDetail', () => {
         fiscalYearStartDate: new Date('2026-01-01'),
         fiscalYearEndDate: new Date('2026-12-31'),
       });
-      expect(annualProfit([stmt({}), short, afterShort])).toBeNull();
+      expect(trailingTotal([stmt({}), short, afterShort], 'profit')).toBeNull();
+    });
+  });
+
+  describe('added metrics', () => {
+    const lastHalf = half(2024, 20, { netSales: 400, operatingProfit: 30 });
+    const currentHalf = half(2025, 30, { netSales: 500, operatingProfit: 60 });
+
+    it('computes close, equity ratio, trailing operating margin and year-on-year sales growth', () => {
+      const m = buildStockMetrics(info, [stmt({}), lastHalf, currentHalf], price);
+      expect(m).toMatchObject({ close: 100, equityRatio: 0.6, operatingMargin: 130 / 1100, salesGrowth: 0.25 });
+    });
+
+    it('compares a full year with the previous full year', () => {
+      const m = buildStockMetrics(info, [fiscalYear(2024, { netSales: 800 }), stmt({})], price);
+      expect(m?.salesGrowth).toBe(0.25);
+    });
+
+    it('takes both sides of the margin from the last FY when one quarter lacks operating profit', () => {
+      const m = buildStockMetrics(info, [stmt({}), lastHalf, half(2025, 30, { netSales: 500, operatingProfit: null })], price);
+      expect(m?.operatingMargin).toBe(0.1);
+    });
+
+    it('is null when the inputs are missing', () => {
+      const m = buildStockMetrics(info, [stmt({ netSales: null, totalAssets: null })], price);
+      expect(m).toMatchObject({ equityRatio: null, operatingMargin: null, salesGrowth: null });
     });
   });
 

@@ -2,7 +2,10 @@ import type { StockDetail } from '../../../../shared/schema/stock';
 import { Card } from '../../../ui/Card';
 import {
   formatDate,
+  formatPbr,
   formatPer,
+  formatPercent,
+  formatPrice,
   formatRatio,
   formatYen,
   netCashRatioTone,
@@ -49,20 +52,29 @@ export function StockProfileCard({ profile, snapshot }: StockProfileCardProps) {
       </div>
 
       {snapshot && (
-        <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Metric label={t('metricMarketCap')} value={formatYen(snapshot.marketCap)} />
-          <Metric
-            label={t('metricNetCash')}
-            value={formatYen(snapshot.netCash)}
-            className={TONE_TEXT[netCashTone(snapshot.netCash)]}
-          />
-          <Metric
-            label={t('metricNcr')}
-            value={formatRatio(snapshot.netCashRatio)}
-            className={`font-bold ${TONE_TEXT[netCashRatioTone(snapshot.netCashRatio)]}`}
-          />
-          <Metric label={t('metricCnper')} value={formatPer(snapshot.cashNeutralPer)} />
-        </dl>
+        <>
+          <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <Metric label={t('metricMarketCap')} value={formatYen(snapshot.marketCap)} />
+            <Metric
+              label={t('metricNetCash')}
+              value={formatYen(snapshot.netCash)}
+              className={TONE_TEXT[netCashTone(snapshot.netCash)]}
+            />
+            <Metric
+              label={t('metricNcr')}
+              value={formatRatio(snapshot.netCashRatio)}
+              className={`font-bold ${TONE_TEXT[netCashRatioTone(snapshot.netCashRatio)]}`}
+            />
+            <Metric label={t('metricCnper')} value={formatPer(snapshot.cashNeutralPer)} />
+            <Metric label={t('metricClose')} value={formatPrice(snapshot.close)} />
+            <Metric label={t('metricPer')} value={formatPer(snapshot.per)} />
+            <Metric label={t('metricPbr')} value={formatPbr(snapshot.pbr)} />
+            <Metric label={t('metricEquityRatio')} value={formatPercent(snapshot.equityRatio)} />
+            <Metric label={t('metricOperatingMargin')} value={formatPercent(snapshot.operatingMargin)} />
+            <Metric label={t('metricSalesGrowth')} value={formatPercent(snapshot.salesGrowth)} />
+          </dl>
+          <p className="mt-3 text-xs text-fg-subtle">{t('netCashNote')}</p>
+        </>
       )}
     </Card>
   );

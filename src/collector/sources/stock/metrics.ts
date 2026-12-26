@@ -4,6 +4,7 @@ import { formatIsoDate, type PriceRaw, type StatementRaw, type StockInfo } from 
 export interface MetricInputs {
   marketCap: number;
   currentAssets: number | null;
+  cashAndEquivalents?: number | null;
   totalAssets: number | null;
   equity: number | null;
   investmentSecurities?: number | null;
@@ -26,13 +27,15 @@ export function computeMarketCap(sharesOutstanding: number, closePrice: number):
 
 // NetCash = current assets + 0.7 * investment securities - total liabilities (Kiyohara style).
 // Investment securities are not collected, so they count as 0 (conservative).
+// J-Quants' free plan omits current assets, so cash stands in for them, which understates net cash.
 export function computeNetCash(inputs: MetricInputs): number | null {
-  if (inputs.currentAssets === null || inputs.totalAssets === null || inputs.equity === null) {
+  const liquid = inputs.currentAssets ?? inputs.cashAndEquivalents ?? null;
+  if (liquid === null || inputs.totalAssets === null || inputs.equity === null) {
     return null;
   }
   const investSec = (inputs.investmentSecurities ?? 0) * 0.7;
   const totalLiabilities = inputs.totalAssets - inputs.equity;
-  return inputs.currentAssets + investSec - totalLiabilities;
+  return liquid + investSec - totalLiabilities;
 }
 
 export function computeMetrics(inputs: MetricInputs): MetricOutputs {
@@ -78,13 +81,27 @@ function isNear(a: number, b: number): boolean {
   return Math.abs(a - b) <= PERIOD_TOLERANCE_DAYS;
 }
 
-// Quarterly profit is cumulative from the fiscal-year start, so a trailing twelve months figure is
+type FlowField = 'netSales' | 'operatingProfit' | 'profit';
+
+function isSamePeriodLength(a: StatementRaw, b: StatementRaw): boolean {
+  return isNear(
+    daysBetween(a.periodStartDate, a.periodEndDate),
+    daysBetween(b.periodStartDate, b.periodEndDate),
+  );
+}
+
+// Quarterly figures are cumulative from the fiscal-year start, so a trailing twelve months figure is
 // last FY + current cumulative - the same cumulative period of last FY.
-export function annualProfit(statements: StatementRaw[]): number | null {
+// `alongside` fields must be available too, so that figures divided by each other cover the same period.
+export function trailingTotal(
+  statements: StatementRaw[],
+  field: FlowField,
+  alongside: FlowField[] = [],
+): number | null {
   const sorted = [...statements].sort(byPeriodDesc);
   const latest = sorted[0];
   if (!latest) return null;
-  if (latest.typeOfCurrentPeriod === 'FY' && isFullYear(latest)) return latest.profit;
+  if (latest.typeOfCurrentPeriod === 'FY' && isFullYear(latest)) return latest[field];
 
   const lastFy = sorted.find(
     (s) =>
@@ -92,24 +109,41 @@ export function annualProfit(statements: StatementRaw[]): number | null {
       isNear(daysBetween(s.fiscalYearEndDate, latest.fiscalYearStartDate), 0),
   );
   if (!lastFy || !isFullYear(lastFy)) return null;
-  if (latest.typeOfCurrentPeriod === 'FY') return lastFy.profit;
+  if (latest.typeOfCurrentPeriod === 'FY') return lastFy[field];
 
   const previous = sorted.find(
     (s) =>
       s.typeOfCurrentPeriod === latest.typeOfCurrentPeriod &&
       isNear(daysBetween(lastFy.fiscalYearStartDate, s.fiscalYearStartDate), 0) &&
-      isNear(
-        daysBetween(s.periodStartDate, s.periodEndDate),
-        daysBetween(latest.periodStartDate, latest.periodEndDate),
-      ),
+      isSamePeriodLength(s, latest),
   );
-  if (lastFy.profit === null || latest.profit === null || !previous || previous.profit === null) {
-    return lastFy.profit;
-  }
-  return lastFy.profit + latest.profit - previous.profit;
+  const complete = [field, ...alongside].every(
+    (f) => lastFy[f] !== null && latest[f] !== null && previous !== undefined && previous[f] !== null,
+  );
+  if (!complete) return lastFy[field];
+  return (lastFy[field] as number) + (latest[field] as number) - (previous?.[field] as number);
 }
 
-type BalanceField = 'currentAssets' | 'totalAssets' | 'equity';
+// Latest cumulative sales against the same cumulative period of the previous fiscal year.
+function salesGrowth(periods: StatementRaw[]): number | null {
+  const latest = periods[0];
+  if (!latest || latest.netSales === null) return null;
+  const previous = periods.find(
+    (s) =>
+      s.typeOfCurrentPeriod === latest.typeOfCurrentPeriod &&
+      isNear(daysBetween(s.fiscalYearEndDate, latest.fiscalYearStartDate), 0) &&
+      isSamePeriodLength(s, latest),
+  );
+  if (!previous || previous.netSales === null || previous.netSales <= 0) return null;
+  return latest.netSales / previous.netSales - 1;
+}
+
+function equityRatio(sorted: StatementRaw[]): number | null {
+  const s = sorted.find((x) => x.equity !== null && x.totalAssets !== null && x.totalAssets > 0);
+  return s ? (s.equity as number) / (s.totalAssets as number) : null;
+}
+
+type BalanceField = 'currentAssets' | 'cashAndEquivalents' | 'totalAssets' | 'equity';
 
 function newestValue(sorted: StatementRaw[], field: BalanceField): number | null {
   return sorted.find((s) => s[field] !== null)?.[field] ?? null;
@@ -133,16 +167,29 @@ function valuate(info: StockInfo, statements: StatementRaw[], price: PriceRaw, a
   if (!(marketCap > 0)) return null;
 
   const equity = newestValue(sorted, 'equity');
-  const profit = annualProfit(sorted);
+  const profit = trailingTotal(sorted, 'profit');
+  const periods = latestPerPeriod(statements);
+  const sales = trailingTotal(periods, 'netSales', ['operatingProfit']);
+  const operatingProfit = trailingTotal(periods, 'operatingProfit', ['netSales']);
   const metrics = computeMetrics({
     marketCap,
     currentAssets: newestValue(sorted, 'currentAssets'),
+    cashAndEquivalents: newestValue(sorted, 'cashAndEquivalents'),
     totalAssets: newestValue(sorted, 'totalAssets'),
     equity,
     investmentSecurities: null,
     profit,
   });
-  return { marketCap, equity, profit, ...metrics };
+  return {
+    marketCap,
+    equity,
+    profit,
+    ...metrics,
+    close: price.close,
+    equityRatio: equityRatio(sorted),
+    operatingMargin: sales !== null && sales > 0 && operatingProfit !== null ? operatingProfit / sales : null,
+    salesGrowth: salesGrowth(periods),
+  };
 }
 
 export function buildStockMetrics(
@@ -168,6 +215,10 @@ export function buildStockMetrics(
     pbr: m.pbr,
     profit: m.profit,
     equity: m.equity,
+    close: m.close,
+    equityRatio: m.equityRatio,
+    operatingMargin: m.operatingMargin,
+    salesGrowth: m.salesGrowth,
   };
 }
 
@@ -239,6 +290,10 @@ export function buildStockDetail(
               cashNeutralPer: m.cashNeutralPer,
               per: m.per,
               pbr: m.pbr,
+              close: m.close,
+              equityRatio: m.equityRatio,
+              operatingMargin: m.operatingMargin,
+              salesGrowth: m.salesGrowth,
             },
           ]
         : [],

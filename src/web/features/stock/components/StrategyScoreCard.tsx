@@ -1,5 +1,6 @@
 import { Card } from '../../../ui/Card';
-import { scoreBarPercent, scoreLevel } from '../logic/formatters';
+import { EMPTY_VALUE, scoreBarPercent, scoreLevel } from '../logic/formatters';
+import { t } from '../logic/i18n';
 import type { LabeledScore } from '../logic/scores';
 import { LEVEL_BAR } from './tones';
 
@@ -25,6 +26,16 @@ export function StrategyScoreCard({ item }: { item: LabeledScore }) {
         />
       </div>
       <p className="text-xs text-fg-muted">{reason}</p>
+      {item.components.length > 0 && (
+        <dl aria-label={`${item.label}${t('scoreBreakdown')}`} className="mt-3 space-y-1 border-t border-surface-overlay pt-2">
+          {item.components.map((c) => (
+            <div key={c.id} className="flex justify-between gap-2 text-xs">
+              <dt className="text-fg-muted">{c.label}</dt>
+              <dd className="font-mono">{c.value ?? EMPTY_VALUE}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
     </Card>
   );
 }

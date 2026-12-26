@@ -23,6 +23,8 @@ import { activeStrategies, strategies } from './strategies';
 
 const RANKING_LIMIT = 200;
 const DETAIL_DIR = 'stocks';
+// 採点や順位の付け方を変えたら上げる。成績推移が作り直される
+const SCORING_VERSION = 2;
 const MAX_NULL_RATIO = 0.3;
 // Codes become file names, so anything outside J-Quants' 4-character alphanumeric form is dropped.
 const CODE_PATTERN = /^[0-9A-Z]{4}$/;
@@ -129,8 +131,11 @@ export async function run(ctx: RunContext): Promise<RunResult> {
 
   const prevFile = readJson(ctx.dir, 'performance.json', PerformanceFileSchema.nullable(), null);
   const prevState = readJson(ctx.dir, 'performance-state.json', PerformanceStateSchema.nullable(), null);
-  // 無効な戦略の picks が残る記録は誤った利益計算による選定なので、連鎖させず基準 100 から記録し直す
-  const stale = Object.keys(prevState?.picks ?? {}).some((id) => !active.some((s) => s.meta.id === id));
+  // 別の採点や無効な戦略で選んだ保有銘柄の記録は、連鎖させず基準 100 から記録し直す
+  const stale =
+    prevState !== null &&
+    (prevState.scoringVersion !== SCORING_VERSION ||
+      Object.keys(prevState.picks).some((id) => !active.some((s) => s.meta.id === id)));
   const performance = updatePerformance({
     prevFile: stale ? null : prevFile,
     prevState: stale ? null : prevState,
@@ -140,7 +145,10 @@ export async function run(ctx: RunContext): Promise<RunResult> {
   });
   if (performance) {
     files['performance.json'] = jsonFile(PerformanceFileSchema, performance.file);
-    files['performance-state.json'] = jsonFile(PerformanceStateSchema, performance.state);
+    files['performance-state.json'] = jsonFile(PerformanceStateSchema, {
+      ...performance.state,
+      scoringVersion: SCORING_VERSION,
+    });
   }
 
   const detailFiles = new Set<string>();

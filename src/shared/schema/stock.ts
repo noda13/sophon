@@ -17,6 +17,14 @@ export const StrategyMetaSchema = z.object({
   active: z.boolean(),
 });
 
+// 追加前に公開されたデータにはないので optional
+const addedMetrics = {
+  close: z.number().nullable().optional(),
+  equityRatio: z.number().nullable().optional(),
+  operatingMargin: z.number().nullable().optional(),
+  salesGrowth: z.number().nullable().optional(),
+};
+
 export const StockMetricsSchema = z.object({
   code: z.string(),
   name: z.string(),
@@ -30,6 +38,7 @@ export const StockMetricsSchema = z.object({
   pbr: z.number().nullable(),
   profit: z.number().nullable(),
   equity: z.number().nullable(),
+  ...addedMetrics,
 });
 
 export const RankingRowSchema = StockMetricsSchema.extend({
@@ -65,6 +74,7 @@ export const SnapshotSchema = z.object({
   cashNeutralPer: z.number().nullable(),
   per: z.number().nullable(),
   pbr: z.number().nullable(),
+  ...addedMetrics,
 });
 
 export const StockProfileSchema = z.object({
@@ -123,6 +133,7 @@ export const PerformanceStateSchema = z.object({
   priceDate: z.string(),
   picks: z.record(z.string(), z.array(PerformancePickSchema)),
   universe: z.record(z.string(), z.number()),
+  scoringVersion: z.number().optional(),
 });
 
 export type PerformanceFile = z.infer<typeof PerformanceFileSchema>;

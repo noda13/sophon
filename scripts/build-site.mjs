@@ -21,11 +21,11 @@ const destData = join(dist, 'data');
 rmSync(destData, { recursive: true, force: true });
 cpSync(dataDir, destData, {
   recursive: true,
-  // seen-ids.json は collector の重複判定用、stock の stocks.json（全銘柄一覧）と adjustments.json（分割・併合の記録）は collector 用で、画面はどれも読まない。
+  // seen-ids.json は collector の重複判定用、stock の stocks.json（全銘柄一覧）、adjustments.json（分割・併合の記録）、performance-state.json（成績計算の持ち越し）は collector 用で、画面はどれも読まない。
   filter: (src) =>
     !/(^|[\\/])\.git([\\/]|$)/.test(src) &&
     !src.endsWith('seen-ids.json') &&
-    !/(^|[\\/])stock[\\/](stocks|adjustments)\.json$/.test(src),
+    !/(^|[\\/])stock[\\/](stocks|adjustments|performance-state)\.json$/.test(src),
 });
 
 // Pages は未知のパスに 404.html を返すため、ディープリンクを SPA の入口へ流す。
