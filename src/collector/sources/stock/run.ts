@@ -17,6 +17,7 @@ import type { CollectorSource, RunContext, RunResult } from '../../core/source';
 import { jsonFile, readJson, writeJsonBatch, type JsonFile } from '../../core/io';
 import { createJQuantsClient, fetchMarketData } from './jquants';
 import { updateAdjustments } from './adjustments';
+import { collectEtfs } from './etf';
 import { buildStockDetail, buildStockMetrics } from './metrics';
 import { updatePerformance } from './performance';
 import { activeStrategies, strategies } from './strategies';
@@ -197,4 +198,15 @@ export async function run(ctx: RunContext): Promise<RunResult> {
   };
 }
 
-export const source: CollectorSource = { id: 'stock', run };
+// ETF は J-Quants のキーや障害に依存しないので、先に集める
+async function runWithEtfs(ctx: RunContext): Promise<RunResult> {
+  const etf = await collectEtfs(ctx);
+  const result = await run(ctx);
+  return {
+    ...result,
+    counts: { ...result.counts, etfs: etf.count },
+    errors: [...result.errors, ...etf.errors],
+  };
+}
+
+export const source: CollectorSource = { id: 'stock', run: runWithEtfs };

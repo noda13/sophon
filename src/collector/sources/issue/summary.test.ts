@@ -27,7 +27,7 @@ describe('buildCategorySummary', () => {
     expect(CategorySummaryFileSchema.safeParse(summary).success).toBe(true);
   });
 
-  it('ignores unclassified issues', () => {
-    expect(buildCategorySummary([make({ category: '' })])).toEqual([]);
+  it('ignores unclassified and out-of-scope issues', () => {
+    expect(buildCategorySummary([make({ category: '' }), make({ category: 'out_of_scope' })])).toEqual([]);
   });
 });

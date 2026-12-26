@@ -1,5 +1,11 @@
-import pRetry from 'p-retry';
 import type { EconomicIndicator, IndicatorHistory, IndicatorPoint } from '../../../shared/schema/econ';
+import {
+  YAHOO_CONCURRENCY,
+  YahooPayloadError,
+  describeYahooFailure,
+  fetchYahooChart,
+  mapWithConcurrency,
+} from '../../core/yahoo';
 
 export const ASSETS = [
   { code: 'DJIA', name: 'NYダウ', symbol: '^DJI', unit: 'pt' },
@@ -20,43 +26,10 @@ interface YahooQuote {
   series: IndicatorPoint[];
 }
 
-interface YahooChartResponse {
-  chart?: {
-    result?: Array<{
-      meta?: { regularMarketPrice?: number; gmtoffset?: number };
-      timestamp?: number[];
-      indicators?: { quote?: Array<{ close?: Array<number | null> }> };
-    }>;
-  };
-}
-
-const YAHOO_TIMEOUT_MS = 10_000;
-// 10 本を同時に撃つと一過性の 429 を踏みやすいので並行数を絞る。
-const YAHOO_CONCURRENCY = 3;
-const YAHOO_RETRIES = 2;
-const YAHOO_MIN_RETRY_DELAY_MS = 500;
-
-class YahooHttpError extends Error {
-  constructor(readonly status: number) {
-    super(`HTTP ${status}`);
-    this.name = 'YahooHttpError';
-  }
-}
-
-class YahooPayloadError extends Error {}
-
-function isRetryable(error: Error): boolean {
-  if (error instanceof YahooHttpError) return error.status === 429 || error.status >= 500;
-  // fetch は network 障害で TypeError、timeout で TimeoutError を投げる。
-  return error instanceof TypeError || error.name === 'TimeoutError';
-}
-
-function describeFailure(error: unknown): string {
-  if (error instanceof YahooHttpError || error instanceof YahooPayloadError) return error.message;
-  if (error instanceof Error && error.name === 'TimeoutError') return 'timeout';
-  if (error instanceof TypeError) return 'network error';
-  if (error instanceof SyntaxError) return 'invalid JSON';
-  return 'unexpected error';
+interface YahooResult {
+  meta?: { regularMarketPrice?: number; gmtoffset?: number };
+  timestamp?: number[];
+  indicators?: { quote?: Array<{ close?: Array<number | null> }> };
 }
 
 export interface IndicatorFailure {
@@ -86,50 +59,17 @@ function toSeries(timestamps: number[], closes: Array<number | null>, gmtoffset:
 }
 
 async function fetchYahoo(symbol: string, range: '5d' | '3mo', opts: CollectIndicatorsOptions): Promise<YahooQuote> {
-  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=${range}`;
-  return pRetry(
-    async () => {
-      const timeout = AbortSignal.timeout(YAHOO_TIMEOUT_MS);
-      const r = await fetch(url, {
-        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; Sophon/1.0)' },
-        signal: opts.signal ? AbortSignal.any([timeout, opts.signal]) : timeout,
-      });
-      if (!r.ok) {
-        await r.body?.cancel();
-        throw new YahooHttpError(r.status);
-      }
-      const data = (await r.json()) as YahooChartResponse;
-      const result = data.chart?.result?.[0];
-      const price = result?.meta?.regularMarketPrice;
-      if (typeof price !== 'number') throw new YahooPayloadError('no price in response');
-      const rawCloses = result?.indicators?.quote?.[0]?.close ?? [];
-      const closes = rawCloses.filter((c): c is number => typeof c === 'number');
-      return {
-        price,
-        prevClose: closes.length >= 2 ? (closes[closes.length - 2] ?? null) : null,
-        series: toSeries(result?.timestamp ?? [], rawCloses, result?.meta?.gmtoffset ?? 0),
-      };
-    },
-    {
-      retries: opts.retries ?? YAHOO_RETRIES,
-      minTimeout: opts.minRetryDelayMs ?? YAHOO_MIN_RETRY_DELAY_MS,
-      signal: opts.signal,
-      shouldRetry: ({ error }) => isRetryable(error),
-    },
-  );
-}
-
-async function mapWithConcurrency<T, R>(items: readonly T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
-  const results = new Array<R>(items.length);
-  let next = 0;
-  const worker = async () => {
-    while (next < items.length) {
-      const i = next++;
-      results[i] = await fn(items[i]!);
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
-  return results;
+  return fetchYahooChart(symbol, `interval=1d&range=${range}`, opts, (result: YahooResult | undefined) => {
+    const price = result?.meta?.regularMarketPrice;
+    if (typeof price !== 'number') throw new YahooPayloadError('no price in response');
+    const rawCloses = result?.indicators?.quote?.[0]?.close ?? [];
+    const closes = rawCloses.filter((c): c is number => typeof c === 'number');
+    return {
+      price,
+      prevClose: closes.length >= 2 ? (closes[closes.length - 2] ?? null) : null,
+      series: toSeries(result?.timestamp ?? [], rawCloses, result?.meta?.gmtoffset ?? 0),
+    };
+  });
 }
 
 // An indicator that cannot be fetched keeps its cached value with `stale: true`, so the scoring
@@ -151,7 +91,7 @@ export async function collectIndicators(
       q = await fetchYahoo(asset.symbol, opts.backfill?.has(asset.code) ? '3mo' : '5d', opts);
     } catch (error) {
       opts.signal?.throwIfAborted();
-      reason = describeFailure(error);
+      reason = describeYahooFailure(error);
     }
     if (q) {
       if (opts.series) opts.series[asset.code] = q.series;

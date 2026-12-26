@@ -5,7 +5,7 @@ import { generateStructured, type LlmConfig } from '../../core/llm';
 import { MAX_NEWS } from './feeds';
 
 const BATCH_SIZE = 10;
-const MAX_PER_RUN = 50;
+const MAX_PER_RUN = 100;
 // 10 件の要約（2-3 文）で 2k 前後。thinking 付きモデルでも途中で切れない余裕を持たせる。
 const SUMMARIZE_MAX_OUTPUT_TOKENS = 8192;
 const MAX_SEEN_IDS = 2000;

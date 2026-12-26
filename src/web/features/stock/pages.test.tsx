@@ -38,6 +38,61 @@ const bodyRowCount = () => {
   return rows.length;
 };
 
+const etf = (code: string, market: 'JP' | 'US', distributionYield: number | null) => ({
+  code,
+  name: `ETF ${code}`,
+  market,
+  category: 'index',
+  price: 100,
+  priceDate: '2026-12-25',
+  distributionYield,
+  return1y: 0.1,
+  return3y: null,
+  return5y: null,
+  returnJpy1y: 0.1,
+  returnJpy3y: null,
+  returnJpy5y: null,
+  maxDrawdown: null,
+  volatility: null,
+  expenseRatioPct: null,
+  expenseRatioCheckedAt: null,
+  expenseRatioUrl: null,
+});
+
+describe('/stock/etf', () => {
+  const serve = () =>
+    server.use(
+      http.get('*/data/stock/etf.json', () =>
+        HttpResponse.json({
+          updatedAt: '2026-12-26T00:00:00Z',
+          etfs: [etf('AAA', 'US', null), etf('BBB', 'JP', 0.01), etf('CCC', 'US', 0.03)],
+        }),
+      ),
+    );
+  const names = () => screen.getAllByText(/^ETF [A-Z]{3}$/).map((e) => e.textContent);
+
+  it('列見出しで並べ替え、値の無い行は末尾に置く', async () => {
+    serve();
+    renderAt('/stock/etf');
+    fireEvent.click(await screen.findByRole('button', { name: /分配利回り/ }));
+    await waitFor(() => expect(names()).toEqual(['ETF CCC', 'ETF BBB', 'ETF AAA']));
+    fireEvent.click(screen.getByRole('button', { name: /分配利回り/ }));
+    await waitFor(() => expect(names()).toEqual(['ETF BBB', 'ETF CCC', 'ETF AAA']));
+  });
+
+  it('URL の市場で絞り込む', async () => {
+    serve();
+    renderAt('/stock/etf?market=US');
+    expect(await screen.findByText('2 / 3 件')).toBeTruthy();
+    expect(names()).toEqual(['ETF AAA', 'ETF CCC']);
+  });
+
+  it('データが未公開でもエラーにしない', async () => {
+    renderAt('/stock/etf');
+    expect(await screen.findByText('ETF のデータはまだありません')).toBeTruthy();
+  });
+});
+
 describe('/stock', () => {
   it('ランキングを 50 件ずつ表に出し、鮮度と免責を上部に出す', async () => {
     renderAt('/stock');

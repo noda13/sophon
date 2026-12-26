@@ -1,5 +1,5 @@
 import { generateStructured, type LlmConfig } from '../../core/llm';
-import { ISSUE_CATEGORIES, type Issue, type IssueCategory } from '../../../shared/schema/issue';
+import { ISSUE_CATEGORIES, OUT_OF_SCOPE_CATEGORY, type Issue, type IssueCategory } from '../../../shared/schema/issue';
 import { processInBatchesWithin, type BudgetedBatchResult, type LlmBudget } from './budget';
 import {
   buildClassifyPrompt,
@@ -11,7 +11,7 @@ import {
 
 export const CLASSIFY_BATCH_SIZE = 10;
 export const CLASSIFY_INTERVAL_MS = 30_000;
-export const CLASSIFY_MAX_ITEMS = 50;
+export const CLASSIFY_MAX_ITEMS = 100;
 // 10 件の要約（2-3 文）と数値で 2k 前後。thinking 付きモデルでも途中で切れない余裕を持たせる。
 export const CLASSIFY_MAX_OUTPUT_TOKENS = 8192;
 const FALLBACK_CATEGORY: IssueCategory = 'governance';
@@ -21,8 +21,9 @@ export function clampScore(value: number): number {
   return Math.max(0, Math.min(100, Math.round(value)));
 }
 
-export function normalizeCategory(raw: string): IssueCategory {
+export function normalizeCategory(raw: string): IssueCategory | typeof OUT_OF_SCOPE_CATEGORY {
   const key = raw.trim().toLowerCase();
+  if (key === OUT_OF_SCOPE_CATEGORY) return OUT_OF_SCOPE_CATEGORY;
   return (ISSUE_CATEGORIES as readonly string[]).includes(key) ? (key as IssueCategory) : FALLBACK_CATEGORY;
 }
 
