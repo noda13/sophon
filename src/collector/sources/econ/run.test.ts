@@ -161,7 +161,7 @@ describe('run without an LLM key', () => {
     useWorld();
     const result = await run();
 
-    expect(files()).toEqual(['events.json', 'indicators.json', 'news.json', 'seen-ids.json']);
+    expect(files()).toEqual(['events.json', 'indicators-history.json', 'indicators.json', 'news.json', 'seen-ids.json']);
     const news = NewsFileSchema.parse(read('news.json'));
     expect(news).toHaveLength(ECON_FEEDS.length);
     expect(news.every((a) => a.summaryJa === '')).toBe(true);
@@ -241,6 +241,7 @@ describe('run with an LLM key', () => {
     expect(files()).toEqual([
       'composite-risk.json',
       'events.json',
+      'indicators-history.json',
       'indicators.json',
       'news.json',
       'risk-history.json',

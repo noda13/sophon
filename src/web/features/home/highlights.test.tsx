@@ -17,6 +17,7 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  localStorage.clear();
 });
 
 const kev = (cve: string, dateAdded: string) => ({
@@ -32,12 +33,32 @@ const kev = (cve: string, dateAdded: string) => ({
 const eol = (product: string, date: string) => ({ product, cycle: '1', eol: date, daysLeft: 0 });
 
 const high = (n: number) =>
-  article(`h${n}`, { category: 'security', importance: '高', publishedAt: `2026-12-0${n}T00:00:00.000Z` });
+  article(`h${n}`, { category: 'security', importance: '高', publishedAt: `2026-12-2${n}T00:00:00.000Z` });
+
+const advisory = (ghsaId: string, severity: 'critical' | 'high', name: string) => ({
+  ghsaId,
+  summary: ghsaId,
+  severity,
+  publishedAt: '2026-12-25T00:00:00.000Z',
+  url: `https://github.com/advisories/${ghsaId}`,
+  packages: [{ ecosystem: 'npm', name, range: '< 2.0.0', patched: '2.0.0' }],
+  kev: false,
+});
+
+const event = (date: string, titleJa: string) => ({ date, titleJa, region: 'US', importance: 'high' });
 
 const FILES: Record<string, unknown> = {
+  '/data/tech/advisories.json': [advisory('GHSA-crit', 'critical', 'left'), advisory('GHSA-high', 'high', 'mine')],
+  '/data/econ/events.json': [event('2027-01-02', 'within'), event('2027-01-03', 'beyond')],
+  '/data/tech/meta.json': {
+    source: 'tech',
+    generatedAt: '2026-12-26T00:00:00.000Z',
+    run: { status: 'partial', counts: {}, errors: [] },
+  },
   '/data/tech/kev.json': [kev('CVE-2026-0007', '2026-12-19'), kev('CVE-2026-0008', '2026-12-18')],
   '/data/tech/articles.json': [
     ...[1, 2, 3, 4, 5, 6].map(high),
+    article('old', { category: 'security', importance: '高', publishedAt: '2026-12-19T00:00:00.000Z' }),
     article('mid', { category: 'security', importance: '中' }),
     article('trend', { category: 'trend', importance: '高' }),
   ],
@@ -83,11 +104,22 @@ describe('今日の重要事項', () => {
     expect(await within(kevBlock).findByText('CVE-2026-0007')).toBeTruthy();
     expect(within(kevBlock).queryByText('CVE-2026-0008')).toBeNull();
 
-    const articles = await block('重要度が高い security 記事');
+    const articles = await block('直近7日の重要度が高い security 記事');
     await within(articles).findByText('Title h6');
     expect(within(articles).getAllByRole('listitem').map((li) => li.textContent)).toEqual(
       [6, 5, 4, 3, 2].map((n) => `Title h${n}`),
     );
+
+    const updates = await block('critical のセキュリティアップデート');
+    expect(await within(updates).findByText('GHSA-crit')).toBeTruthy();
+    expect(within(updates).queryByText('GHSA-high')).toBeNull();
+
+    const events = await block('7日以内の経済予定');
+    expect(await within(events).findByText('within')).toBeTruthy();
+    expect(within(events).queryByText('beyond')).toBeNull();
+
+    expect(await screen.findByText('tech: 一部の収集に失敗しています')).toBeTruthy();
+    expect(screen.queryByText('新着')).toBeNull();
 
     const eolBlock = await block('90日以内の EOL');
     expect(await within(eolBlock).findByText('near 1')).toBeTruthy();
@@ -97,6 +129,34 @@ describe('今日の重要事項', () => {
     const risk = await block('経済の総合リスク');
     expect(await within(risk).findByText('62')).toBeTruthy();
     expect(within(risk).getByText('やや高い')).toBeTruthy();
+  });
+
+  it('使用技術を登録していれば関係するアップデートを出す', async () => {
+    localStorage.setItem(
+      'sophon-tech-stack',
+      JSON.stringify({ packages: [{ ecosystem: 'npm', name: 'mine' }], products: [] }),
+    );
+    renderHome(FILES);
+
+    const updates = await block('使用技術に関係するセキュリティアップデート');
+    expect(await within(updates).findByText('GHSA-high')).toBeTruthy();
+    expect(within(updates).queryByText('GHSA-crit')).toBeNull();
+  });
+
+  it('前回の訪問で見ていない項目に新着の印を付ける', async () => {
+    const visitedAt = new Date(2026, 11, 25, 12).getTime();
+    localStorage.setItem(
+      'sophon-home-visit',
+      JSON.stringify({ visitedAt, previous: {}, current: { kev: ['CVE-2026-0008'] } }),
+    );
+    renderHome(FILES);
+
+    const kevBlock = await block('直近7日に追加された KEV');
+    expect(await within(kevBlock).findByText('新着')).toBeTruthy();
+    // 前回の記録がない種類には付けない
+    const updates = await block('critical のセキュリティアップデート');
+    await within(updates).findByText('GHSA-crit');
+    expect(within(updates).queryByText('新着')).toBeNull();
   });
 
   it('1つ取得に失敗しても他は出す', async () => {

@@ -1,11 +1,13 @@
 import { EmptyState } from '../../../ui/EmptyState';
 import { ErrorBox } from '../../../ui/ErrorBox';
-import type { EconomicIndicator } from '../../../../shared/schema/econ';
+import type { EconomicIndicator, IndicatorHistory } from '../../../../shared/schema/econ';
 import { isIndicatorStale } from '../logic/dashboard';
 import { formatChange, formatNumber } from '../logic/formatters';
+import { Sparkline } from './Sparkline';
 
 interface Props {
   indicators: readonly EconomicIndicator[];
+  history?: IndicatorHistory;
   relevanceFor: (code: string) => 'high' | 'medium' | 'low' | null;
   isError?: boolean;
   now?: number;
@@ -17,7 +19,7 @@ const CHANGE_CLASS = {
   flat: 'text-fg-muted',
 } as const;
 
-export function IndicatorPanel({ indicators, relevanceFor, isError = false, now }: Props) {
+export function IndicatorPanel({ indicators, history, relevanceFor, isError = false, now }: Props) {
   return (
     <section aria-label="経済指標">
       <h2 className="mb-3 text-lg font-semibold text-fg">経済指標</h2>
@@ -45,6 +47,7 @@ export function IndicatorPanel({ indicators, relevanceFor, isError = false, now 
                   {ind.unit && <span className="ml-1 text-xs text-fg-subtle">{ind.unit}</span>}
                 </div>
                 {change && <div className={`text-xs ${CHANGE_CLASS[change.direction]}`}>{change.text}</div>}
+                <Sparkline points={history?.[ind.code] ?? []} label={ind.name} />
               </div>
             );
           })}

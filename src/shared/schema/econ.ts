@@ -35,6 +35,8 @@ export const EconomicIndicatorSchema = z.object({
   stale: z.boolean().optional(),
 });
 
+export const IndicatorPointSchema = z.object({ date: z.string(), value: z.number() });
+
 export const RiskAssessmentSchema = z.object({
   category: RiskCategorySchema,
   score: z.number(),
@@ -66,9 +68,13 @@ export const IndicatorsFileSchema = z.array(EconomicIndicatorSchema);
 export const RisksFileSchema = z.array(RiskAssessmentSchema);
 export const RiskHistoryFileSchema = z.partialRecord(RiskCategorySchema, z.array(RiskAssessmentSchema));
 export const EventsFileSchema = z.array(EconomicEventSchema);
+// 指標の code ごとの日次の値
+export const IndicatorHistoryFileSchema = z.record(z.string(), z.array(IndicatorPointSchema));
 
 export type NewsArticle = z.infer<typeof NewsArticleSchema>;
 export type EconomicIndicator = z.infer<typeof EconomicIndicatorSchema>;
 export type RiskAssessment = z.infer<typeof RiskAssessmentSchema>;
 export type CompositeRisk = z.infer<typeof CompositeRiskSchema>;
 export type EconomicEvent = z.infer<typeof EconomicEventSchema>;
+export type IndicatorPoint = z.infer<typeof IndicatorPointSchema>;
+export type IndicatorHistory = z.infer<typeof IndicatorHistoryFileSchema>;

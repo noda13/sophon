@@ -1,4 +1,4 @@
-import type { EconomicIndicator } from '../../../shared/schema/econ';
+import type { EconomicIndicator, IndicatorHistory, IndicatorPoint } from '../../../shared/schema/econ';
 import {
   YAHOO_CONCURRENCY,
   YahooPayloadError,
@@ -23,10 +23,12 @@ export const ASSETS = [
 interface YahooQuote {
   price: number;
   prevClose: number | null;
+  series: IndicatorPoint[];
 }
 
 interface YahooResult {
-  meta?: { regularMarketPrice?: number };
+  meta?: { regularMarketPrice?: number; gmtoffset?: number };
+  timestamp?: number[];
   indicators?: { quote?: Array<{ close?: Array<number | null> }> };
 }
 
@@ -41,14 +43,32 @@ export interface CollectIndicatorsOptions {
   minRetryDelayMs?: number;
   /** 取得に失敗した指標の code と短い理由を受け取る。 */
   failures?: IndicatorFailure[];
+  /** この code の指標は日次の値を 3 か月分取得する。 */
+  backfill?: ReadonlySet<string>;
+  /** 取得できた日次の値を受け取る。 */
+  series?: IndicatorHistory;
 }
 
-async function fetchYahoo(symbol: string, opts: CollectIndicatorsOptions): Promise<YahooQuote> {
-  return fetchYahooChart(symbol, 'interval=1d&range=5d', opts, (result: YahooResult | undefined) => {
+// 日足の時刻は取引所の現地時間の日付で読む（為替は UTC だと前日になる）
+function toSeries(timestamps: number[], closes: Array<number | null>, gmtoffset: number): IndicatorPoint[] {
+  return timestamps.flatMap((t, i) => {
+    const value = closes[i];
+    if (typeof value !== 'number') return [];
+    return [{ date: new Date((t + gmtoffset) * 1000).toISOString().slice(0, 10), value }];
+  });
+}
+
+async function fetchYahoo(symbol: string, range: '5d' | '3mo', opts: CollectIndicatorsOptions): Promise<YahooQuote> {
+  return fetchYahooChart(symbol, `interval=1d&range=${range}`, opts, (result: YahooResult | undefined) => {
     const price = result?.meta?.regularMarketPrice;
     if (typeof price !== 'number') throw new YahooPayloadError('no price in response');
-    const closes = (result?.indicators?.quote?.[0]?.close ?? []).filter((c): c is number => typeof c === 'number');
-    return { price, prevClose: closes.length >= 2 ? (closes[closes.length - 2] ?? null) : null };
+    const rawCloses = result?.indicators?.quote?.[0]?.close ?? [];
+    const closes = rawCloses.filter((c): c is number => typeof c === 'number');
+    return {
+      price,
+      prevClose: closes.length >= 2 ? (closes[closes.length - 2] ?? null) : null,
+      series: toSeries(result?.timestamp ?? [], rawCloses, result?.meta?.gmtoffset ?? 0),
+    };
   });
 }
 
@@ -68,12 +88,13 @@ export async function collectIndicators(
     let q: YahooQuote | null = null;
     let reason = '';
     try {
-      q = await fetchYahoo(asset.symbol, opts);
+      q = await fetchYahoo(asset.symbol, opts.backfill?.has(asset.code) ? '3mo' : '5d', opts);
     } catch (error) {
       opts.signal?.throwIfAborted();
       reason = describeYahooFailure(error);
     }
     if (q) {
+      if (opts.series) opts.series[asset.code] = q.series;
       return {
         code: asset.code,
         name: asset.name,
