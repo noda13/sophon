@@ -38,6 +38,12 @@ function KevList({ items }: { items: readonly KevItem[] }) {
             <p className="text-xs text-fg-subtle">
               追加 {item.dateAdded} / 対応期限 {item.dueDate}
             </p>
+            {item.requiredAction && (
+              <details>
+                <summary className="cursor-pointer text-xs text-fg-muted hover:text-fg">対処</summary>
+                <p className="text-xs leading-relaxed text-fg-muted">{item.requiredAction}</p>
+              </details>
+            )}
           </li>
         );
       })}
