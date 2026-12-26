@@ -2,6 +2,7 @@ import type { Article } from '../../../../shared/schema/tech';
 import { safeHref } from '../../../ui/safeHref';
 import { CategoryBadge } from './CategoryBadge';
 import { ImportanceBadge } from './ImportanceBadge';
+import { RelatedBadge } from './RelatedBadge';
 
 function formatPublishedAt(iso: string): string {
   const d = new Date(iso);
@@ -9,12 +10,13 @@ function formatPublishedAt(iso: string): string {
   return d.toLocaleString('ja-JP', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
 }
 
-export function ArticleCard({ article }: { article: Article }) {
+export function ArticleCard({ article, related = false }: { article: Article; related?: boolean }) {
   const href = safeHref(article.originalUrl);
   return (
     <article className="rounded-lg border border-border bg-surface-raised p-4 transition-colors hover:border-border-strong">
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <ImportanceBadge importance={article.importance} />
+        {related && <RelatedBadge />}
         <span className="rounded border border-border bg-surface-overlay px-2 py-0.5 text-xs text-fg-muted">
           {article.source}
         </span>

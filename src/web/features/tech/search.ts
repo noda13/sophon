@@ -8,6 +8,8 @@ export const articlesSearchSchema = z.object({
   category: z.enum([...TECH_CATEGORIES, ALL_CATEGORIES]).optional().catch(undefined),
   importance: ImportanceSchema.optional().catch(undefined),
   q: z.string().optional().catch(undefined),
+  // 使用技術に関係ありだけを表示する
+  mine: z.boolean().optional().catch(undefined),
   page: z.number().int().min(1).optional().catch(undefined),
 });
 export type ArticlesSearch = z.output<typeof articlesSearchSchema>;

@@ -21,7 +21,7 @@ export function filterArticles(articles: readonly Article[], { category, importa
     if (category && a.category !== category) return false;
     if (importance && a.importance !== importance) return false;
     if (!needle) return true;
-    return [a.originalTitle, a.summaryJa, a.source].some((text) => text.toLowerCase().includes(needle));
+    return [a.originalTitle, a.summaryJa, a.source, ...(a.cves ?? [])].some((text) => text.toLowerCase().includes(needle));
   });
 }
 
