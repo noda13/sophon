@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { ImportanceSchema } from '../../../../shared/schema/tech';
 import type { ListSearchRoute } from '../../../composables/useListSearch';
 import { EmptyState } from '../../../ui/EmptyState';
@@ -12,11 +13,13 @@ import { EolPanel } from '../components/EolPanel';
 import { KevPanel } from '../components/KevPanel';
 import { SearchBox } from '../components/SearchBox';
 import { TechNav } from '../components/TechNav';
+import { TechStackDialog } from '../components/TechStackDialog';
 import { useAdvisories } from '../composables/useAdvisories';
 import { useArticles } from '../composables/useArticles';
 import { useEol } from '../composables/useEol';
 import { useKev } from '../composables/useKev';
 import { useTechFreshness } from '../composables/useTechFreshness';
+import { useTechStack } from '../composables/useTechStack';
 import { CATEGORY_TAB_ITEMS } from '../logic/categories';
 import type { ArticlesSearch } from '../search';
 
@@ -26,6 +29,8 @@ export function ArticlesPage({ route }: { route: ListSearchRoute<ArticlesSearch>
   const kev = useKev();
   const advisories = useAdvisories();
   const freshness = useTechFreshness();
+  const { stack, matcher, save, clear } = useTechStack();
+  const [stackOpen, setStackOpen] = useState(false);
 
   return (
     <div className="space-y-6">
@@ -34,14 +39,48 @@ export function ArticlesPage({ route }: { route: ListSearchRoute<ArticlesSearch>
         {freshness && <FreshnessBadge {...freshness} />}
       </div>
 
-      {kev.isPending ? <Loading /> : <KevPanel items={kev.data} />}
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={() => setStackOpen(true)}
+          className="rounded-md border border-border bg-surface-raised px-3 py-1.5 text-sm text-fg-muted hover:text-fg"
+        >
+          使用技術を設定
+        </button>
+        {matcher.registered && (
+          <label className="flex items-center gap-2 text-sm text-fg">
+            <input
+              type="checkbox"
+              checked={list.onlyRelated}
+              onChange={(e) => list.setOnlyRelated(e.target.checked)}
+              className="accent-accent"
+            />
+            関係ありだけ表示
+          </label>
+        )}
+      </div>
+      <TechStackDialog
+        open={stackOpen}
+        onOpenChange={setStackOpen}
+        stack={stack}
+        onSave={save}
+        onClear={clear}
+        productCandidates={eol.data?.map((item) => item.product)}
+        packageCandidates={advisories.data?.flatMap((item) => item.packages)}
+      />
 
-      {advisories.isPending ? <Loading /> : <AdvisoryPanel items={advisories.data} />}
+      {kev.isPending ? <Loading /> : <KevPanel items={kev.data} matcher={matcher} onlyRelated={list.onlyRelated} />}
+
+      {advisories.isPending ? (
+        <Loading />
+      ) : (
+        <AdvisoryPanel items={advisories.data} matcher={matcher} onlyRelated={list.onlyRelated} />
+      )}
 
       {eol.error ? (
         <ErrorBox message={eol.error.message} />
       ) : (
-        eol.data && eol.data.length > 0 && <EolPanel items={eol.data} />
+        eol.data && eol.data.length > 0 && <EolPanel items={eol.data} matcher={matcher} onlyRelated={list.onlyRelated} />
       )}
 
       <div className="space-y-3">
@@ -83,7 +122,7 @@ export function ArticlesPage({ route }: { route: ListSearchRoute<ArticlesSearch>
           <p className="text-xs text-fg-subtle">{list.totalCount} 件</p>
           <div className="space-y-3">
             {list.articles.map((article) => (
-              <ArticleCard key={article.id} article={article} />
+              <ArticleCard key={article.id} article={article} related={matcher.article(article)} />
             ))}
           </div>
           <Pagination
