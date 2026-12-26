@@ -6,6 +6,7 @@ import { DataTable } from '../../../ui/DataTable';
 import type { RankingColumnId } from '../composables/rankingColumns';
 import {
   EMPTY_VALUE,
+  formatPbr,
   formatPer,
   formatRatio,
   formatYen,
@@ -18,7 +19,7 @@ import { TONE_BADGE, TONE_TEXT } from './tones';
 
 type RankingTableInstance = ReturnType<typeof useDataTable<RankingRow>>;
 
-const RIGHT_ALIGNED = new Set<string>(['rank', 'marketCap', 'netCash', 'ncr', 'cnper', 'per', 'score'] satisfies RankingColumnId[]);
+const RIGHT_ALIGNED = new Set<string>(['rank', 'marketCap', 'netCash', 'ncr', 'cnper', 'per', 'pbr', 'score'] satisfies RankingColumnId[]);
 // 文字列の列は昇順、数値の列は大きい順を最初の並びにする
 const TEXT_COLUMNS = new Set<string>(['code', 'name', 'sector'] satisfies RankingColumnId[]);
 
@@ -42,6 +43,7 @@ const CELLS: Record<RankingColumnId, (row: RankingRow) => ReactNode> = {
   ),
   cnper: (r) => <span className="font-mono">{formatPer(r.cashNeutralPer)}</span>,
   per: (r) => <span className="font-mono text-fg-muted">{formatPer(r.per)}</span>,
+  pbr: (r) => <span className="font-mono text-fg-muted">{formatPbr(r.pbr)}</span>,
   score: (r) => <StrategyScoreBadge score={r.strategyScore.score} reason={r.strategyScore.reason} />,
 };
 

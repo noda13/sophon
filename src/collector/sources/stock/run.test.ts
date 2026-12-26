@@ -209,6 +209,21 @@ describe('stock source run', () => {
     expect(readJson('performance-state.json').picks).not.toHaveProperty('kiyohara');
   });
 
+  it('rebuilds records made with an older scoring', async () => {
+    mockApi();
+    await run(ctx(env));
+    const file = readJson('performance.json');
+    file.benchmark[0].index = 150;
+    writeFileSync(join(dir, 'performance.json'), JSON.stringify(file));
+    const { scoringVersion, ...state } = readJson('performance-state.json');
+    writeFileSync(join(dir, 'performance-state.json'), JSON.stringify(state));
+
+    await run(ctx(env));
+
+    expect(readJson('performance.json').benchmark).toEqual([{ date: '2026-03-09', index: 100 }]);
+    expect(readJson('performance-state.json').scoringVersion).toBe(scoringVersion);
+  });
+
   it('throws without writing when the previous performance file is corrupt', async () => {
     mockApi();
     writeFileSync(join(dir, 'performance.json'), '{not json');

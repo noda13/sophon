@@ -12,6 +12,15 @@ export interface RankConfig {
   eligible?: (s: StockMetrics) => boolean;
 }
 
+// Higher first, missing last.
+function compareDesc(a: number | null, b: number | null): number {
+  if (a === null || b === null) return a === b ? 0 : a === null ? 1 : -1;
+  return b - a;
+}
+
+const earningsYield = (s: StockMetrics) => (s.profit !== null && s.marketCap > 0 ? s.profit / s.marketCap : null);
+const roe = (s: StockMetrics) => (s.profit !== null && s.equity !== null && s.equity > 0 ? s.profit / s.equity : null);
+
 export function rankStocks(
   strategy: Pick<InvestmentStrategy, 'score'>,
   stocks: StockMetrics[],
@@ -32,6 +41,12 @@ export function rankStocks(
   });
 
   const scored = filtered.map(s => ({ ...s, rank: 0, strategyScore: strategy.score(s), snapshotAt: now }));
-  scored.sort((a, b) => b.strategyScore.score - a.strategyScore.score);
+  scored.sort(
+    (a, b) =>
+      b.strategyScore.score - a.strategyScore.score ||
+      compareDesc(earningsYield(a), earningsYield(b)) ||
+      compareDesc(roe(a), roe(b)) ||
+      a.code.localeCompare(b.code),
+  );
   return scored.slice(0, limit).map((row, i) => ({ ...row, rank: i + 1 }));
 }

@@ -20,6 +20,7 @@ const ja = {
   colNcr: 'NCR',
   colCnper: 'CNPER',
   colPer: 'PER',
+  colPbr: 'PBR',
   colScore: 'スコア',
 
   strategyLabel: '視点',
@@ -43,6 +44,14 @@ const ja = {
   metricNetCash: 'ネットキャッシュ',
   metricNcr: 'NCR',
   metricCnper: 'CNPER',
+  metricPer: 'PER',
+  metricPbr: 'PBR',
+  metricClose: '終値',
+  metricEquityRatio: '自己資本比率',
+  metricOperatingMargin: '営業利益率',
+  metricSalesGrowth: '増収率（前年同期比）',
+  netCashNote: 'ネットキャッシュは、流動資産が取れない場合、現金同等物から負債を引いた保守的な代替値です。',
+  scoreBreakdown: 'の内訳',
 
   chartNetSales: '売上',
   chartProfit: '利益',

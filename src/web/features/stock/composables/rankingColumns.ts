@@ -18,7 +18,8 @@ export const rankingColumns = helper.columns([
   helper.accessor((r) => orUndefined(r.netCashRatio), { id: 'ncr', header: t('colNcr'), enableGlobalFilter: false }),
   helper.accessor((r) => orUndefined(r.cashNeutralPer), { id: 'cnper', header: t('colCnper'), enableGlobalFilter: false }),
   helper.accessor((r) => orUndefined(r.per), { id: 'per', header: t('colPer'), enableGlobalFilter: false }),
+  helper.accessor((r) => orUndefined(r.pbr), { id: 'pbr', header: t('colPbr'), enableGlobalFilter: false }),
   helper.accessor((r) => r.strategyScore.score, { id: 'score', header: t('colScore'), enableGlobalFilter: false }),
 ]);
 
-export type RankingColumnId = 'rank' | 'code' | 'name' | 'sector' | 'marketCap' | 'netCash' | 'ncr' | 'cnper' | 'per' | 'score';
+export type RankingColumnId = 'rank' | 'code' | 'name' | 'sector' | 'marketCap' | 'netCash' | 'ncr' | 'cnper' | 'per' | 'pbr' | 'score';

@@ -40,15 +40,27 @@ describe('rankStocks', () => {
     expect(rows.map(r => [r.code, r.rank])).toEqual([['b', 1], ['c', 2], ['a', 3]]);
   });
 
-  it('keeps input order for tied scores', () => {
+  it('breaks ties by code when nothing else differs', () => {
     const rows = rankStocks(
       byPer,
-      [makeMetrics({ code: 'a', per: 10 }), makeMetrics({ code: 'b', per: 10 }), makeMetrics({ code: 'c', per: 10 })],
+      [makeMetrics({ code: 'c', per: 10 }), makeMetrics({ code: 'a', per: 10 }), makeMetrics({ code: 'b', per: 10 })],
       undefined,
       config,
     );
     expect(rows.map(r => r.code)).toEqual(['a', 'b', 'c']);
     expect(rows.map(r => r.rank)).toEqual([1, 2, 3]);
+  });
+
+  it('breaks ties by earnings yield, then ROE, with missing values last', () => {
+    const stock = (code: string, profit: number | null, equity: number | null) =>
+      makeMetrics({ code, per: 10, marketCap: 100, profit, equity });
+    const rows = rankStocks(
+      byPer,
+      [stock('a', null, 100), stock('b', 10, 200), stock('c', 20, 400), stock('d', 10, 50), stock('e', 10, null)],
+      undefined,
+      config,
+    );
+    expect(rows.map(r => r.code)).toEqual(['c', 'd', 'b', 'e', 'a']);
   });
 
   it('applies limit', () => {

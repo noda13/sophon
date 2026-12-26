@@ -26,6 +26,22 @@ export function formatPer(n: number | null | undefined): string {
   return `${n.toFixed(1)}x`;
 }
 
+export function formatPbr(n: number | null | undefined): string {
+  if (n === null || n === undefined) return EMPTY_VALUE;
+  return `${n.toFixed(2)}x`;
+}
+
+// formatYen は万円単位に丸めるので株価には使えない
+export function formatPrice(n: number | null | undefined): string {
+  if (n === null || n === undefined) return EMPTY_VALUE;
+  return `${n.toLocaleString('ja-JP')}円`;
+}
+
+export function formatPercent(n: number | null | undefined): string {
+  if (n === null || n === undefined) return EMPTY_VALUE;
+  return `${(n * 100).toFixed(1)}%`;
+}
+
 export function formatDateTime(iso: string | null | undefined): string {
   if (!iso) return EMPTY_VALUE;
   const d = new Date(iso);
