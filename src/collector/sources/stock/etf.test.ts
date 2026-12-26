@@ -6,7 +6,7 @@ import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { EtfFileSchema } from '../../../shared/schema/etf';
 import { readJson } from '../../core/io';
-import { collectEtfs, computeMetrics, repairSplits, type Point } from './etf';
+import { collectEtfs, computeMetrics, normalizeDividends, repairSplits, type Point } from './etf';
 import type { EtfEntry } from './etf-list';
 
 const point = (date: string, close: number): Point => ({ date, close });
@@ -29,6 +29,30 @@ describe('repairSplits', () => {
   });
 });
 
+describe('normalizeDividends', () => {
+  const points = [point('2023-01-10', 1400), point('2023-04-07', 1500), point('2024-04-04', 2200)];
+  const splits = [{ date: '2024-01-17', ratio: 30 }];
+
+  it('分割前の金額が残った分配金を調整し、数日ずれた重複を除く', () => {
+    const dividends = [
+      { date: '2023-04-07', amount: 32 },
+      { date: '2023-01-10', amount: 145 },
+      { date: '2023-01-07', amount: 145 / 30 },
+    ];
+    const result = normalizeDividends(dividends, points, splits);
+    expect(result.map((d) => d.date)).toEqual(['2023-01-07', '2023-04-07']);
+    expect(result.map((d) => d.amount)).toEqual([145 / 30, 32]);
+  });
+
+  it('分割後の分配金と調整済みの分配金はそのまま使う', () => {
+    const dividends = [
+      { date: '2023-04-07', amount: 32 },
+      { date: '2024-04-04', amount: 150 },
+    ];
+    expect(normalizeDividends(dividends, points, splits)).toEqual(dividends);
+  });
+});
+
 describe('computeMetrics', () => {
   const series = {
     points: [point('2021-06-01', 100), point('2023-06-01', 200), point('2025-06-01', 100), point('2026-06-01', 150)],
@@ -48,6 +72,22 @@ describe('computeMetrics', () => {
     expect(m.returnJpy1y).toBeCloseTo((150 * 120) / (100 * 150) - 1);
     expect(m.maxDrawdown).toBeCloseTo(-0.5);
     expect(m.volatility).toBeGreaterThan(0);
+  });
+
+  it('分配金を権利落ち日の終値で再投資した騰落率を出す', () => {
+    const paying = {
+      points: [point('2025-06-01', 100), point('2025-12-01', 50), point('2026-06-01', 100)],
+      dividends: [
+        { date: '2025-06-01', amount: 10 },
+        { date: '2025-11-30', amount: 5 },
+        { date: '2026-06-01', amount: 2 },
+      ],
+    };
+    const m = computeMetrics(paying, 'US', [point('2025-06-01', 100), point('2026-06-01', 110)]);
+    expect(m.return1y).toBeCloseTo(0);
+    expect(m.totalReturn1y).toBeCloseTo(1.1 * 1.02 - 1);
+    expect(m.totalReturnJpy1y).toBeCloseTo(1.1 * 1.02 * 1.1 - 1);
+    expect(m.totalReturn3y).toBeNull();
   });
 
   it('国内は円換算が価格の騰落率と同じになる', () => {

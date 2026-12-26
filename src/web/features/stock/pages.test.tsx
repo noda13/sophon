@@ -71,6 +71,41 @@ describe('/stock/etf', () => {
     );
   const names = () => screen.getAllByText(/^ETF [A-Z]{3}$/).map((e) => e.textContent);
 
+  it('初期の並びは円換算の分配金込み 5 年の降順で、値の無い行は末尾に置く', async () => {
+    server.use(
+      http.get('*/data/stock/etf.json', () =>
+        HttpResponse.json({
+          updatedAt: '2026-12-26T00:00:00Z',
+          etfs: [
+            etf('AAA', 'US', null),
+            { ...etf('BBB', 'JP', 0.01), totalReturnJpy5y: 0.2 },
+            { ...etf('CCC', 'US', 0.03), totalReturnJpy5y: 0.5 },
+          ],
+        }),
+      ),
+    );
+    renderAt('/stock/etf');
+    await waitFor(() => expect(names()).toEqual(['ETF CCC', 'ETF BBB', 'ETF AAA']));
+    fireEvent.click(screen.getByRole('button', { name: /5年\(円\)/ }));
+    await waitFor(() => expect(names()).toEqual(['ETF BBB', 'ETF CCC', 'ETF AAA']));
+  });
+
+  it('ドル建ての値は米国 ETF だけに添える', async () => {
+    serve();
+    renderAt('/stock/etf');
+    await screen.findByText('3 / 3 件');
+    const usd = (name: string) => within(screen.getByText(name).closest('tr')!).queryAllByText(/^ドル /);
+    expect(usd('ETF AAA')).toHaveLength(3);
+    expect(usd('ETF BBB')).toHaveLength(0);
+  });
+
+  it('分配金込みの項目が無い etf.json も表示する', async () => {
+    serve();
+    renderAt('/stock/etf?sort=r5');
+    expect(await screen.findByText('3 / 3 件')).toBeTruthy();
+    expect(names()).toEqual(['ETF AAA', 'ETF BBB', 'ETF CCC']);
+  });
+
   it('列見出しで並べ替え、値の無い行は末尾に置く', async () => {
     serve();
     renderAt('/stock/etf');
