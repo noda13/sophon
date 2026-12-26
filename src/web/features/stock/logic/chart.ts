@@ -15,15 +15,22 @@ export function periodLabel(s: Pick<FinancialStatement, 'fiscalYear' | 'typeOfCu
   return `${s.fiscalYear}${s.typeOfCurrentPeriod === 'FY' ? '' : s.typeOfCurrentPeriod}`;
 }
 
-// 開示日の昇順に並べるのは、四半期と通期が混ざる履歴を時系列のまま折れ線にするため
+// 対象期間末の昇順に並べるのは、古い期の訂正が後から開示されても折れ線の時系列を崩さないため
 export function toFinancialPoints(history: readonly FinancialStatement[]): FinancialPoint[] {
-  return [...history]
-    .sort((a, b) => new Date(a.disclosedDate).getTime() - new Date(b.disclosedDate).getTime())
-    .map((s) => ({
-      period: periodLabel(s),
+  const time = (iso: string) => new Date(iso).getTime();
+  const sorted = [...history].sort(
+    (a, b) => time(a.periodEndDate) - time(b.periodEndDate) || time(a.disclosedDate) - time(b.disclosedDate),
+  );
+  const labels = sorted.map(periodLabel);
+  return sorted.map((s) => {
+    const label = periodLabel(s);
+    const collides = labels.indexOf(label) !== labels.lastIndexOf(label);
+    return {
+      period: collides ? `${label} (${s.periodEndDate.slice(0, 7).replace('-', '/')})` : label,
       netSales: toOku(s.netSales),
       profit: toOku(s.profit),
       cash: toOku(s.cashAndEquivalents),
       equity: toOku(s.equity),
-    }));
+    };
+  });
 }

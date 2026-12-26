@@ -171,9 +171,25 @@ export function buildStockMetrics(
   };
 }
 
+// A correction may restate only some figures, so the ones it omits come from the earlier disclosures.
+function latestPerPeriod(statements: StatementRaw[]): StatementRaw[] {
+  const periods = new Map<string, StatementRaw>();
+  for (const s of [...statements].sort(byPeriodDesc)) {
+    const key = `${formatIsoDate(s.periodEndDate)}-${s.typeOfCurrentPeriod}`;
+    const newer = periods.get(key);
+    periods.set(key, newer ? fillNulls(newer, s) : s);
+  }
+  return [...periods.values()];
+}
+
+function fillNulls(newer: StatementRaw, older: StatementRaw): StatementRaw {
+  const reported = Object.entries(newer).filter(([, value]) => value !== null);
+  return { ...older, ...Object.fromEntries(reported) };
+}
+
 function toFinancialStatement(code: string, s: StatementRaw): FinancialStatement {
   return {
-    id: `static-${code}-${s.fiscalYear}-${s.typeOfCurrentPeriod}`,
+    id: `static-${code}-${s.fiscalYear}-${formatIsoDate(s.periodEndDate)}-${s.typeOfCurrentPeriod}`,
     code: s.code,
     fiscalYear: s.fiscalYear,
     typeOfCurrentPeriod: s.typeOfCurrentPeriod,
@@ -198,7 +214,7 @@ export function buildStockDetail(
   now: Date,
   adjustments: Adjustment[] = [],
 ): StockDetail {
-  const history = [...statements].sort(byDisclosedDesc).slice(0, HISTORY_LENGTH);
+  const history = latestPerPeriod(statements).slice(0, HISTORY_LENGTH);
   const m = price ? valuate(info, statements, price, adjustments) : null;
   const at = now.toISOString();
 
