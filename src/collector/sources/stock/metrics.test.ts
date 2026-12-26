@@ -141,11 +141,51 @@ describe('buildStockMetrics / buildStockDetail', () => {
     expect(m).toMatchObject({ marketCap: 2000, profit: 60, per: 2000 / 60, equity: 400, pbr: 5, netCash: 300 });
   });
 
+  const fiscalYear = (year: number, over: Partial<StatementRaw> = {}) =>
+    stmt({
+      fiscalYear: year,
+      periodStartDate: new Date(`${year - 1}-04-01`),
+      periodEndDate: new Date(`${year}-03-31`),
+      fiscalYearStartDate: new Date(`${year - 1}-04-01`),
+      fiscalYearEndDate: new Date(`${year}-03-31`),
+      disclosedDate: new Date(`${year}-05-01`),
+      ...over,
+    });
+
   it('computes the snapshot from statements older than the history limit', () => {
-    const revisions = Array.from({ length: 8 }, (_, i) => half(2025, 30, { disclosedDate: new Date(Date.UTC(2025, 10, i + 2)) }));
-    const d = buildStockDetail(info, [stmt({}), half(2024, 20), ...revisions], price, {}, new Date('2026-06-01T00:00:00Z'));
-    expect(d.history.every((s) => s.typeOfCurrentPeriod === '2Q')).toBe(true);
-    expect(d.profile.snapshots[0]?.per).toBe(1000 / 60);
+    const newer = Array.from({ length: 8 }, (_, i) => fiscalYear(2018 + i, { equity: null }));
+    const d = buildStockDetail(info, [fiscalYear(2017), ...newer], price, {}, new Date('2026-06-01T00:00:00Z'));
+    expect(d.history.some((s) => s.fiscalYear === 2017)).toBe(false);
+    expect(d.profile.snapshots[0]?.pbr).toBe(1000 / 300);
+  });
+
+  describe('history', () => {
+    const build = (statements: StatementRaw[]) => buildStockDetail(info, statements, price, {}, new Date('2026-06-01T00:00:00Z')).history;
+
+    it('keeps the latest disclosure of a period and fills its missing figures from earlier ones', () => {
+      const original = stmt({ netSales: 1000, profit: 50, cashAndEquivalents: 20 });
+      const second = stmt({ disclosedDate: new Date('2025-06-01'), netSales: 1100, profit: 60, cashAndEquivalents: null });
+      const latest = stmt({ disclosedDate: new Date('2025-07-01'), netSales: null, profit: 70, cashAndEquivalents: null });
+      const history = build([second, original, latest]);
+      expect(history).toHaveLength(1);
+      expect(history[0]).toMatchObject({ disclosedDate: '2025-07-01T00:00:00.000Z', netSales: 1100, profit: 70, cashAndEquivalents: 20 });
+      expect(latest.netSales).toBeNull();
+      expect(second.cashAndEquivalents).toBeNull();
+    });
+
+    it('gives different periods of the same fiscal year and type distinct ids', () => {
+      const changed = stmt({ periodEndDate: new Date('2025-07-31'), disclosedDate: new Date('2025-09-01') });
+      expect(build([stmt({}), changed]).map((s) => s.id)).toEqual([
+        'static-1301-2025-2025-07-31-FY',
+        'static-1301-2025-2025-03-31-FY',
+      ]);
+    });
+
+    it('orders by period end, so a late correction of an old period does not displace a newer one', () => {
+      const newer = Array.from({ length: 8 }, (_, i) => fiscalYear(2018 + i));
+      const lateFix = fiscalYear(2017, { disclosedDate: new Date('2026-01-01') });
+      expect(build([lateFix, ...newer]).map((s) => s.fiscalYear)).toEqual([2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018]);
+    });
   });
 
   describe('annualProfit', () => {
@@ -202,8 +242,8 @@ describe('buildStockMetrics / buildStockDetail', () => {
     expect(buildStockMetrics(info, [stmt({ sharesOutstanding: null })], price)).toBeNull();
   });
 
-  it('limits history to 8 statements, newest first, and builds a snapshot', () => {
-    const many = Array.from({ length: 10 }, (_, i) => stmt({ fiscalYear: 2000 + i, disclosedDate: new Date(Date.UTC(2000 + i, 0, 1)) }));
+  it('limits history to 8 periods, newest first, and builds a snapshot', () => {
+    const many = Array.from({ length: 10 }, (_, i) => fiscalYear(2000 + i));
     const d = buildStockDetail(info, many, price, {}, new Date('2026-06-01T00:00:00Z'));
     expect(d.history).toHaveLength(8);
     expect(d.history[0]?.fiscalYear).toBe(2009);

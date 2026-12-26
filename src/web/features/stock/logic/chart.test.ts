@@ -24,13 +24,30 @@ function statement(over: Partial<FinancialStatement>): FinancialStatement {
 }
 
 describe('toFinancialPoints', () => {
-  it('開示日の昇順に並べ、金額を億円にする', () => {
+  it('対象期間末の昇順に並べ、金額を億円にする', () => {
     const points = toFinancialPoints([
-      statement({ fiscalYear: 2025, typeOfCurrentPeriod: '3Q', disclosedDate: '2026-02-06T00:00:00.000Z', netSales: 2e10 }),
-      statement({ fiscalYear: 2024, typeOfCurrentPeriod: 'FY', disclosedDate: '2025-05-10T00:00:00.000Z', netSales: 3e10, profit: 1e9 }),
+      statement({ fiscalYear: 2025, typeOfCurrentPeriod: '3Q', disclosedDate: '2026-02-06T00:00:00.000Z', periodEndDate: '2025-12-31T00:00:00.000Z', netSales: 2e10 }),
+      statement({ fiscalYear: 2024, typeOfCurrentPeriod: 'FY', disclosedDate: '2026-03-10T00:00:00.000Z', periodEndDate: '2025-03-31T00:00:00.000Z', netSales: 3e10, profit: 1e9 }),
     ]);
     expect(points.map((p) => p.period)).toEqual(['2024', '20253Q']);
     expect(points[0]).toMatchObject({ netSales: 300, profit: 10, cash: null, equity: null });
+  });
+
+  it('対象期間末が同じなら開示日の昇順に並べる', () => {
+    const points = toFinancialPoints([
+      statement({ typeOfCurrentPeriod: 'FY', disclosedDate: '2026-02-06T00:00:00.000Z' }),
+      statement({ typeOfCurrentPeriod: '3Q', disclosedDate: '2026-01-10T00:00:00.000Z' }),
+    ]);
+    expect(points.map((p) => p.period)).toEqual(['20253Q', '2025']);
+  });
+
+  it('ラベルが重なる期だけ、対象期間末の年月を付ける', () => {
+    const points = toFinancialPoints([
+      statement({ fiscalYear: 2026, periodEndDate: '2026-07-31T00:00:00.000Z' }),
+      statement({ fiscalYear: 2026, periodEndDate: '2026-03-31T00:00:00.000Z' }),
+      statement({ fiscalYear: 2025, periodEndDate: '2025-03-31T00:00:00.000Z' }),
+    ]);
+    expect(points.map((p) => p.period)).toEqual(['2025', '2026 (2026/03)', '2026 (2026/07)']);
   });
 
   it('入力を並べ替えない', () => {
