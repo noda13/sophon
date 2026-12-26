@@ -1,4 +1,4 @@
-import { ISSUE_CATEGORY_LABELS, type Issue } from '../../../../shared/schema/issue';
+import { ISSUE_CATEGORY_LABELS, OUT_OF_SCOPE_CATEGORY, type Issue } from '../../../../shared/schema/issue';
 
 export const SOURCE_TYPE_LABELS: Record<Issue['sourceType'], string> = {
   twitter: 'Twitter',
@@ -16,6 +16,7 @@ export const DIFFICULTY_LABELS = {
 export const UNCATEGORIZED_LABEL = '未分類';
 
 export function categoryLabel(category: Issue['category']): string {
+  if (category === OUT_OF_SCOPE_CATEGORY) return '対象外';
   return category === '' ? UNCATEGORIZED_LABEL : ISSUE_CATEGORY_LABELS[category];
 }
 

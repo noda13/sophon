@@ -1,6 +1,6 @@
 export const DEFAULT_BATCH_SIZE = 10;
 export const DEFAULT_INTERVAL_MS = 30_000;
-export const DEFAULT_MAX_ITEMS = 50;
+export const DEFAULT_MAX_ITEMS = 100;
 export const MAX_SUMMARY_ATTEMPTS = 3;
 
 type NumericKey<T> = { [K in keyof T]-?: T[K] extends number | undefined ? K : never }[keyof T];

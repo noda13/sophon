@@ -21,13 +21,13 @@ describe('processInBatches', () => {
     expect(result).toEqual({ attempted: 25, failed: 0, batches: 3, allBatchesThrew: false });
   });
 
-  it('caps the number of items at max (default 50)', async () => {
+  it('caps the number of items at max (default 100)', async () => {
     const { sleep } = setup();
     const seen: number[] = [];
-    const result = await processInBatches(items(80), async (b) => { seen.push(...b.map((i) => i.id)); }, { sleep });
-    expect(seen).toHaveLength(50);
-    expect(seen[49]).toBe(49);
-    expect(result.batches).toBe(5);
+    const result = await processInBatches(items(130), async (b) => { seen.push(...b.map((i) => i.id)); }, { sleep });
+    expect(seen).toHaveLength(100);
+    expect(seen[99]).toBe(99);
+    expect(result.batches).toBe(10);
   });
 
   it('does not sleep after the last batch or when there is nothing to do', async () => {

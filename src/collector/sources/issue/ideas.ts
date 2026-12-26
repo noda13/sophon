@@ -1,5 +1,5 @@
 import { generateStructured, type LlmConfig } from '../../core/llm';
-import { IDEA_MIN_APPIFIABILITY, type Idea, type Issue } from '../../../shared/schema/issue';
+import { IDEA_MIN_APPIFIABILITY, OUT_OF_SCOPE_CATEGORY, type Idea, type Issue } from '../../../shared/schema/issue';
 import { processInBatchesWithin, type BudgetedBatchResult, type LlmBudget } from './budget';
 import { buildIdeaPrompt, IDEA_SYSTEM, IdeaResponseSchema, type IdeaResponse } from './prompts';
 
@@ -10,7 +10,7 @@ const DIFFICULTIES = ['low', 'medium', 'high'] as const;
 type Difficulty = (typeof DIFFICULTIES)[number];
 
 export function isIdeaTarget(issue: Issue): boolean {
-  return issue.appifiabilityScore >= IDEA_MIN_APPIFIABILITY && !issue.ideaGeneratedAt;
+  return issue.category !== OUT_OF_SCOPE_CATEGORY && issue.appifiabilityScore >= IDEA_MIN_APPIFIABILITY && !issue.ideaGeneratedAt;
 }
 
 export function normalizeDifficulty(raw: string): Difficulty {
@@ -29,7 +29,7 @@ export function applyIdea(issue: Issue, r: IdeaResponse, now: Date): void {
 export function toIdeas(issues: readonly Issue[]): Idea[] {
   const ideas: Idea[] = [];
   for (const i of issues) {
-    if (i.appifiabilityScore >= IDEA_MIN_APPIFIABILITY && i.proposedAppIdea && i.ideaGeneratedAt) {
+    if (i.category !== OUT_OF_SCOPE_CATEGORY && i.appifiabilityScore >= IDEA_MIN_APPIFIABILITY && i.proposedAppIdea && i.ideaGeneratedAt) {
       ideas.push({ ...i, ideaGeneratedAt: i.ideaGeneratedAt });
     }
   }

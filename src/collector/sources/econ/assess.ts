@@ -11,6 +11,8 @@ import { scoreToLevel } from './composite';
 
 const LLM_WEIGHT = 0.7;
 const MAX_NEWS_IN_PROMPT = 20;
+// 古い記事が関連度だけでプロンプトに居座らないよう、並べ替えの対象は新しい順の先頭に限る。
+const NEWS_WINDOW = 50;
 const MAX_SOURCE_NEWS_IDS = 3;
 // 4 カテゴリの要約・因子・変化理由で 1.5k 前後。thinking 付きモデルでも途中で切れない余裕を持たせる。
 const ASSESS_MAX_OUTPUT_TOKENS = 4096;
@@ -114,7 +116,12 @@ export async function assess(
   const newsIdSet = new Set(news.map((a) => a.id));
 
   let ctx = '## 最新ニュース\n';
-  for (const a of news.filter((a) => a.summaryJa).slice(0, MAX_NEWS_IN_PROMPT)) {
+  const relevant = news
+    .filter((a) => a.summaryJa)
+    .slice(0, NEWS_WINDOW)
+    .sort((a, b) => b.relevanceScore - a.relevanceScore)
+    .slice(0, MAX_NEWS_IN_PROMPT);
+  for (const a of relevant) {
     ctx += `- [id:${a.id}] [${a.source}] ${a.summaryJa}\n`;
   }
   ctx += '\n## 経済指標\n';

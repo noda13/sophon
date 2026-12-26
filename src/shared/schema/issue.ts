@@ -24,6 +24,9 @@ export const ISSUE_CATEGORY_LABELS: Record<IssueCategory, string> = {
   community_regional: '地方・コミュニティ',
 };
 
+// 社会課題ではない記事の分類。一覧・集計・アイデア生成から除くので、ISSUE_CATEGORIES には含めない。
+export const OUT_OF_SCOPE_CATEGORY = 'out_of_scope';
+
 // アイデア生成の対象にする appifiabilityScore の下限
 export const IDEA_MIN_APPIFIABILITY = 60;
 
@@ -41,7 +44,7 @@ export const IssueSchema = z.object({
   publishedAt: z.string(),
   rawContent: z.string(),
   summaryJa: z.string(),
-  category: z.union([IssueCategorySchema, z.literal('')]),
+  category: z.union([IssueCategorySchema, z.literal(OUT_OF_SCOPE_CATEGORY), z.literal('')]),
   severityScore: z.number(),
   urgencyScore: z.number(),
   appifiabilityScore: z.number(),
