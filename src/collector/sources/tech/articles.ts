@@ -1,13 +1,20 @@
 import type { Article } from '../../../shared/schema/tech';
 import type { FeedItem } from '../../core/rss';
 import type { TechFeed } from './feeds';
+import { extractCves } from './kev';
 import type { SummaryResponse } from './prompts';
 
 export const MAX_ARTICLES = 200;
 export const MAX_FRESH_PER_FEED = 30;
 export const MIN_PER_SOURCE = 5;
+export const EXCERPT_MAX_LENGTH = 300;
+
+// コードポイント単位で切り、サロゲートペアを分断しない。
+export const toExcerpt = (text: string): string => Array.from(text).slice(0, EXCERPT_MAX_LENGTH).join('');
 
 export function toArticle(item: FeedItem, feed: TechFeed): Article {
+  const excerpt = toExcerpt(item.summary);
+  const cves = extractCves(`${item.title} ${excerpt}`);
   return {
     id: item.id,
     source: feed.source,
@@ -17,6 +24,8 @@ export function toArticle(item: FeedItem, feed: TechFeed): Article {
     originalUrl: item.url,
     publishedAt: item.publishedAt,
     summaryJa: '',
+    ...(excerpt ? { excerpt } : {}),
+    ...(cves.length > 0 ? { cves } : {}),
   };
 }
 
@@ -96,8 +105,9 @@ export function applySummaries(batch: Article[], response: SummaryResponse): num
     if (!target || filled.has(r.index) || r.summaryJa.trim().length === 0) continue;
     target.summaryJa = r.summaryJa;
     target.category = r.category;
-    target.importance = r.importance;
+    target.importance = target.kev ? '高' : r.importance;
     delete target.summaryAttempts;
+    delete target.excerpt;
     filled.add(r.index);
   }
   return filled.size;

@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
+import { Highlights } from '../features/home/components/Highlights';
 import { SourceCard } from '../features/home/components/SourceCard';
 
 const SOURCES = [
@@ -10,10 +11,13 @@ const SOURCES = [
 
 function Home() {
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      {SOURCES.map((s) => (
-        <SourceCard key={s.source} {...s} />
-      ))}
+    <div className="space-y-4">
+      <Highlights />
+      <div className="grid gap-4 sm:grid-cols-2">
+        {SOURCES.map((s) => (
+          <SourceCard key={s.source} {...s} />
+        ))}
+      </div>
     </div>
   );
 }

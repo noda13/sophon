@@ -7,6 +7,8 @@ const ja = {
   unknownError: '不明なエラー',
   dataFetchedAt: 'データ取得',
   updatedAt: '更新',
+  priceBaseDate: '株価基準日',
+  priceDelayNote: '(約 12 週遅れ)',
   backToRanking: '← ランキングに戻る',
 
   colRank: '順位',

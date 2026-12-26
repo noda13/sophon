@@ -57,11 +57,11 @@ function mockApi() {
     http.get(`${BASE}/fins/summary`, ({ request }) => {
       const date = new URL(request.url).searchParams.get('date');
       if (date !== '20260227') return HttpResponse.json({ data: [] });
-      const base = { DocType: 'FYFinancialStatements_Consolidated_JP', DiscDate: '2026-02-27', CurPerEn: '2025-12-31', CurPerType: 'FY', ShOutFY: '1000000' };
+      const base = { DocType: 'FYFinancialStatements_Consolidated_JP', DiscDate: '2026-02-27', CurPerEn: '2025-12-31', CurPerType: 'FY', CurPerSt: '2025-01-01', CurFYSt: '2025-01-01', CurFYEn: '2025-12-31', ShOutFY: '1000000' };
       return HttpResponse.json({
         data: [
-          { ...base, Code: '13010', Sales: '5000', NP: '100000000', TA: '2000000000', Eq: '900000000', CA: '1500000000' },
-          { ...base, Code: '72030', Sales: '9000', NP: '500000000', TA: '9000000000', Eq: '5000000000', CA: '3000000000' },
+          { ...base, Code: '13010', Sales: '5000', NP: '100000000', TA: '2000000000', Eq: '900000000' },
+          { ...base, Code: '72030', Sales: '9000', NP: '500000000', TA: '9000000000', Eq: '5000000000' },
         ],
       });
     }),
@@ -79,37 +79,96 @@ describe('stock source run', () => {
     expect(readFileSync(join(dir, 'stocks.json'), 'utf-8')).toBe('["previous"]');
   });
 
-  it('writes strategies, stocks, six rankings and per-stock details that match the schemas', async () => {
+  it('writes strategies, stocks, five rankings and per-stock details that match the schemas', async () => {
     mockApi();
     mkdirSync(join(dir, 'stocks'));
     writeFileSync(join(dir, 'stocks', '0000.json'), '{}');
+    writeFileSync(join(dir, 'ranking-kiyohara.json'), '[]');
 
     const result = await run(ctx({ JQUANTS_API_KEY: 'k', JQUANTS_REQ_INTERVAL_MS: '0' }));
 
     expect(result.errors).toEqual([]);
-    expect(result.counts).toMatchObject({ stocks: 2, rankings: 6, details: 3 });
+    expect(result.counts).toMatchObject({ stocks: 2, rankings: 5, details: 3 });
+    expect(result.forceFailed).toBe(false);
+    expect(existsSync(join(dir, 'ranking-kiyohara.json'))).toBe(false);
 
     const stocks = StocksFileSchema.parse(readJson('stocks.json'));
     expect(stocks.map((s) => s.code).sort()).toEqual(['1301', '7203']);
     expect(stocks.find((s) => s.code === '1301')).toMatchObject({
       sector33Name: '水産・農林業',
       marketCap: 1_000_000_000,
-      netCash: 1_500_000_000 - (2_000_000_000 - 900_000_000),
+      netCash: null,
     });
 
-    for (const id of ['kiyohara', 'graham', 'buffett', 'lynch', 'dividend', 'composite']) {
+    for (const id of ['graham', 'buffett', 'lynch', 'dividend', 'composite']) {
       const rows = RankingFileSchema.parse(readJson(`ranking-${id}.json`));
       expect(rows[0]?.rank).toBe(1);
       expect(rows[0]?.snapshotAt).toBe('2026-06-01T00:00:00.000Z');
+      expect(rows[0]?.priceDate).toBe('2026-03-09');
     }
 
     const detail = StockDetailSchema.parse(readJson('stocks/1301.json'));
     expect(detail.history).toHaveLength(1);
-    expect(Object.keys(detail.strategies).sort()).toEqual(['buffett', 'composite', 'dividend', 'graham', 'kiyohara', 'lynch']);
+    expect(detail.priceDate).toBe('2026-03-09');
+    expect(Object.keys(detail.strategies).sort()).toEqual(['buffett', 'composite', 'dividend', 'graham', 'lynch']);
     expect(StockDetailSchema.parse(readJson('stocks/9999.json')).strategies).toEqual({});
 
     expect(readdirSync(join(dir, 'stocks')).sort()).toEqual(['1301.json', '7203.json', '9999.json']);
     expect(existsSync(join(dir, 'meta.json'))).toBe(false);
+  });
+
+  it('persists splits and applies them to the market cap', async () => {
+    mockApi();
+    server.use(
+      http.get(`${BASE}/equities/bars/daily`, ({ request }) =>
+        new URL(request.url).searchParams.get('date') === '20260302'
+          ? HttpResponse.json({ data: [{ Code: '13010', Date: '2026-03-02', C: 1000, AdjFactor: 0.5 }] })
+          : undefined,
+      ),
+    );
+
+    const result = await run(ctx(env));
+
+    expect(result.errors).toEqual([]);
+    expect(readJson('adjustments.json').entries).toEqual([{ code: '1301', date: '2026-03-02', factor: 0.5 }]);
+    expect(StocksFileSchema.parse(readJson('stocks.json')).find((s) => s.code === '1301')?.marketCap).toBe(2_000_000_000);
+  });
+
+  it('writes the data and reports a day whose adjustments could not be fetched', async () => {
+    mockApi();
+    server.use(
+      http.get(`${BASE}/equities/bars/daily`, ({ request }) =>
+        new URL(request.url).searchParams.get('date') === '20260302' ? new HttpResponse('nope', { status: 400 }) : undefined,
+      ),
+    );
+
+    const result = await run(ctx(env));
+
+    expect(result.errors).toEqual([expect.stringMatching(/adjustments for 2026-03-02: .*HTTP 400/)]);
+    expect(readJson('adjustments.json').dates).not.toContain('2026-03-02');
+    expect(StocksFileSchema.parse(readJson('stocks.json'))).toHaveLength(2);
+  });
+
+  it('writes the data but forces failure when profit or equity is missing for too many stocks', async () => {
+    mockApi();
+    server.use(
+      http.get(`${BASE}/fins/summary`, ({ request }) => {
+        if (new URL(request.url).searchParams.get('date') !== '20260227') return HttpResponse.json({ data: [] });
+        const base = { DocType: 'FYFinancialStatements_Consolidated_JP', DiscDate: '2026-02-27', CurPerEn: '2025-12-31', CurPerType: 'FY', ShOutFY: '1000000' };
+        return HttpResponse.json({
+          data: [
+            { ...base, Code: '13010', Sales: '5000' },
+            { ...base, Code: '72030', Sales: '9000' },
+          ],
+        });
+      }),
+    );
+
+    const result = await run(ctx(env));
+
+    expect(result.forceFailed).toBe(true);
+    expect(result.errors).toEqual(['profit is null for 2 of 2 stocks', 'equity is null for 2 of 2 stocks']);
+    expect(StocksFileSchema.parse(readJson('stocks.json'))).toHaveLength(2);
   });
 
   it('writes performance files on the first run and leaves them alone when the price date has not advanced', async () => {
@@ -120,7 +179,7 @@ describe('stock source run', () => {
     expect(first.counts.performancePoints).toBe(1);
     const file = PerformanceFileSchema.parse(readJson('performance.json'));
     expect(file.priceDate).toBe('2026-03-09');
-    expect(Object.keys(file.strategies).sort()).toEqual(['buffett', 'composite', 'dividend', 'graham', 'kiyohara', 'lynch']);
+    expect(Object.keys(file.strategies).sort()).toEqual(['buffett', 'composite', 'dividend', 'graham', 'lynch']);
     expect(file.benchmark).toEqual([{ date: '2026-03-09', index: 100 }]);
     expect(Object.keys(PerformanceStateSchema.parse(readJson('performance-state.json')).universe).sort()).toEqual(['1301', '7203', '9999']);
 
@@ -129,6 +188,25 @@ describe('stock source run', () => {
 
     expect(second.counts.performancePoints).toBe(0);
     expect(readFileSync(join(dir, 'performance.json'), 'utf-8')).toBe(before);
+  });
+
+  it.each([
+    { name: 'replaces records that still have an inactive strategy', inactive: true, index: 100 },
+    { name: 'keeps records without inactive strategies', inactive: false, index: 150 },
+  ])('$name', async ({ inactive, index }) => {
+    mockApi();
+    await run(ctx(env));
+    const file = readJson('performance.json');
+    file.benchmark[0].index = 150;
+    writeFileSync(join(dir, 'performance.json'), JSON.stringify(file));
+    const state = readJson('performance-state.json');
+    if (inactive) state.picks.kiyohara = state.picks.graham;
+    writeFileSync(join(dir, 'performance-state.json'), JSON.stringify(state));
+
+    await run(ctx(env));
+
+    expect(readJson('performance.json').benchmark).toEqual([{ date: '2026-03-09', index }]);
+    expect(readJson('performance-state.json').picks).not.toHaveProperty('kiyohara');
   });
 
   it('throws without writing when the previous performance file is corrupt', async () => {

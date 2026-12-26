@@ -66,11 +66,13 @@ async function run(ctx: RunContext): Promise<RunResult> {
   }
 
   let freshRisks: RiskAssessment[] | null = null;
-  let summaries: SummarizeResult = { attempted: 0, failed: 0 };
+  let summaries: SummarizeResult = { attempted: 0, failed: 0, batches: 0, allBatchesThrew: false };
+  let llmDown = false;
   const llm = detectProvider(env);
   if (llm) {
     console.log(`--- LLM (${llm.provider}): Summarize ---`);
     summaries = await summarize(news, llm, { signal });
+    llmDown = summaries.allBatchesThrew;
     if (summaries.failed > 0) errors.push(`${summaries.failed} of ${summaries.attempted} summaries failed`);
 
     console.log(`--- LLM (${llm.provider}): Risk Assessment ---`);
@@ -78,6 +80,8 @@ async function run(ctx: RunContext): Promise<RunResult> {
       freshRisks = await assess(news, indicators, prevRisks, llm, now, { signal });
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
+      // 要約対象がない実行では、リスク評価の成否だけが LLM の生死を表す。
+      if (summaries.batches === 0) llmDown = true;
       console.error('Assessment failed:', message);
       errors.push(`risk assessment failed: ${message}`);
     }
@@ -124,7 +128,7 @@ async function run(ctx: RunContext): Promise<RunResult> {
       events: events.length,
     },
     errors,
-    forceFailed: !llm,
+    forceFailed: !llm || llmDown,
   };
 }
 

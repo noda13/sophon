@@ -164,6 +164,9 @@ describe('fetchPrices and fetchStatementsOn', () => {
               DiscDate: '2026-01-05',
               CurPerEn: '2025-12-31',
               CurPerType: 'FY',
+              CurPerSt: '2025-01-01',
+              CurFYSt: '2025-01-01',
+              CurFYEn: '2025-12-31',
               Sales: '1000',
               NP: '100',
               TA: '500',
@@ -187,10 +190,27 @@ describe('fetchPrices and fetchStatementsOn', () => {
       typeOfCurrentPeriod: 'FY',
       netSales: 1000,
       profit: 100,
-      currentAssets: 400,
+      currentAssets: null,
+      periodStartDate: new Date('2025-01-01'),
+      fiscalYearStartDate: new Date('2025-01-01'),
+      fiscalYearEndDate: new Date('2025-12-31'),
       sharesOutstanding: 900,
     });
     expect(stmts[0]?.cashAndEquivalents).toBeNull();
+  });
+});
+
+describe('fetchAdjustments', () => {
+  it('keeps only rows with a factor other than 1, including rows without a close', async () => {
+    server.use(
+      http.get(`${BASE}/equities/bars/daily`, () =>
+        HttpResponse.json({ data: [{ Code: '13010', C: 1000, AdjFactor: 1 }, { Code: '72030', C: null, AdjFactor: 0.5 }] }),
+      ),
+    );
+
+    const rows = await client().fetchAdjustments(new Date('2026-03-09'));
+
+    expect(rows).toEqual([{ code: '7203', date: '2026-03-09', factor: 0.5 }]);
   });
 });
 
@@ -322,6 +342,56 @@ describe('429 backoff', () => {
     await expect(c.listStocks()).rejects.toBeInstanceOf(JQuantsRateLimitBudgetError);
     expect(waits).toEqual([40_000, 40_000]);
     expect(calls).toBe(4);
+  });
+});
+
+describe('per-endpoint throttle', () => {
+  const setup = () => {
+    const waits: number[] = [];
+    const c = client({ requestIntervalMs: undefined, sleep: async (ms: number) => void waits.push(ms) });
+    return { waits, c };
+  };
+  const date = new Date('2026-01-05T00:00:00Z');
+  const expectWaits = (waits: number[], expected: number[]) => {
+    expect(waits).toHaveLength(expected.length);
+    expected.forEach((ms, i) => {
+      expect(waits[i]).toBeLessThanOrEqual(ms);
+      expect(waits[i]).toBeGreaterThan(ms - 500);
+    });
+  };
+
+  it('paces /fins/summary at 1.2s and other endpoints at 13s, independently', async () => {
+    server.use(
+      http.get(`${BASE}/equities/master`, () => HttpResponse.json({ data: [] })),
+      http.get(`${BASE}/fins/summary`, () => HttpResponse.json({ data: [] })),
+    );
+    const { waits, c } = setup();
+
+    await c.listStocks();
+    await c.fetchStatementsOn(date);
+    expect(waits).toEqual([]);
+
+    await c.listStocks();
+    await c.fetchStatementsOn(date);
+    expectWaits(waits, [13_000, 1_200]);
+  });
+
+  it('slows down only the endpoint that returned 429', async () => {
+    let calls = 0;
+    server.use(
+      http.get(`${BASE}/equities/master`, () => HttpResponse.json({ data: [] })),
+      http.get(`${BASE}/fins/summary`, () =>
+        ++calls === 1 ? new HttpResponse('', { status: 429 }) : HttpResponse.json({ data: [] }),
+      ),
+    );
+    const { waits, c } = setup();
+
+    await c.listStocks();
+    await c.fetchStatementsOn(date);
+    await c.listStocks();
+
+    // the 429 backoff, the slowed summary retry, then master at its normal pace
+    expectWaits(waits, [1, 2_400, 13_000]);
   });
 });
 

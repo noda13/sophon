@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Article } from '../../../shared/schema/tech';
 import { articleId } from '../../core/rss';
-import { applySummaries, capFreshPerFeed, prioritizeSecurity, retainArticles, toArticle } from './articles';
+import { applySummaries, capFreshPerFeed, prioritizeSecurity, retainArticles, toArticle, EXCERPT_MAX_LENGTH } from './articles';
 
 const article = (id: string, over: Partial<Article> = {}): Article => ({
   id,
@@ -181,5 +181,28 @@ describe('prioritizeSecurity', () => {
 
   it('returns an empty array for an empty input', () => {
     expect(prioritizeSecurity([])).toEqual([]);
+  });
+});
+
+describe('excerpt', () => {
+  const feed = { url: 'https://f.test', source: 's', hint: 'security' as const };
+  const item = { id: 'i', title: 'Bug', url: 'https://e.com/i', publishedAt: '2026-11-01T00:00:00.000Z' };
+
+  it('keeps at most 300 characters without splitting surrogate pairs', () => {
+    const a = toArticle({ ...item, summary: '𠮷'.repeat(400) }, feed);
+    expect(a.excerpt).toBe('𠮷'.repeat(EXCERPT_MAX_LENGTH));
+  });
+
+  it('extracts CVEs from the title and excerpt only', () => {
+    const a = toArticle({ ...item, summary: `CVE-2026-1111 ${'x'.repeat(300)} CVE-2026-2222` }, feed);
+    expect(a.cves).toEqual(['CVE-2026-1111']);
+  });
+
+  it('is removed once the article is summarized, and kev stays 高', () => {
+    const batch = [toArticle({ ...item, summary: 'body' }, feed)];
+    batch[0]!.kev = true;
+    applySummaries(batch, { results: [{ index: 0, summaryJa: '要約', category: 'security', importance: '低' }] });
+    expect(batch[0]!.excerpt).toBeUndefined();
+    expect(batch[0]!.importance).toBe('高');
   });
 });

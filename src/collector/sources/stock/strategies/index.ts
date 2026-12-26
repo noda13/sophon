@@ -11,7 +11,7 @@ const graham = new GrahamStrategy();
 const buffett = new BuffettStrategy();
 const lynch = new LynchStrategy();
 const dividend = new DividendStrategy();
-const composite = new CompositeStrategy([kiyohara, graham, buffett, lynch, dividend]);
+const composite = new CompositeStrategy([graham, buffett, lynch, dividend]);
 
 export const strategies: InvestmentStrategy[] = [kiyohara, graham, buffett, lynch, dividend, composite];
 

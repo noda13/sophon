@@ -1,3 +1,4 @@
+import { ImportanceSchema } from '../../../../shared/schema/tech';
 import type { ListSearchRoute } from '../../../composables/useListSearch';
 import { EmptyState } from '../../../ui/EmptyState';
 import { ErrorBox } from '../../../ui/ErrorBox';
@@ -7,10 +8,12 @@ import { Pagination } from '../../../ui/Pagination';
 import { Tabs } from '../../../ui/Tabs';
 import { ArticleCard } from '../components/ArticleCard';
 import { EolPanel } from '../components/EolPanel';
+import { KevPanel } from '../components/KevPanel';
 import { SearchBox } from '../components/SearchBox';
 import { TechNav } from '../components/TechNav';
 import { useArticles } from '../composables/useArticles';
 import { useEol } from '../composables/useEol';
+import { useKev } from '../composables/useKev';
 import { useTechFreshness } from '../composables/useTechFreshness';
 import { CATEGORY_TAB_ITEMS } from '../logic/categories';
 import type { ArticlesSearch } from '../search';
@@ -18,6 +21,7 @@ import type { ArticlesSearch } from '../search';
 export function ArticlesPage({ route }: { route: ListSearchRoute<ArticlesSearch> }) {
   const list = useArticles(route);
   const eol = useEol();
+  const kev = useKev();
   const freshness = useTechFreshness();
 
   return (
@@ -27,6 +31,14 @@ export function ArticlesPage({ route }: { route: ListSearchRoute<ArticlesSearch>
         {freshness && <FreshnessBadge {...freshness} />}
       </div>
 
+      {kev.isPending ? <Loading /> : <KevPanel items={kev.data} />}
+
+      {eol.error ? (
+        <ErrorBox message={eol.error.message} />
+      ) : (
+        eol.data && eol.data.length > 0 && <EolPanel items={eol.data} />
+      )}
+
       <div className="space-y-3">
         <Tabs
           items={CATEGORY_TAB_ITEMS}
@@ -34,7 +46,22 @@ export function ArticlesPage({ route }: { route: ListSearchRoute<ArticlesSearch>
           onChange={list.setCategory}
           ariaLabel="カテゴリ"
         />
-        <SearchBox value={list.q} onChange={list.setQuery} />
+        <div className="flex flex-wrap items-center gap-2">
+          <SearchBox value={list.q} onChange={list.setQuery} />
+          <select
+            aria-label="重要度"
+            value={list.importance}
+            onChange={(e) => list.setImportance(e.target.value)}
+            className="rounded-md border border-border bg-surface-raised px-3 py-1.5 text-sm text-fg focus:border-accent focus:outline-none"
+          >
+            <option value="">重要度: すべて</option>
+            {ImportanceSchema.options.map((importance) => (
+              <option key={importance} value={importance}>
+                重要度: {importance}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
       {list.error ? (
@@ -61,12 +88,6 @@ export function ArticlesPage({ route }: { route: ListSearchRoute<ArticlesSearch>
             onPageChange={list.setPage}
           />
         </>
-      )}
-
-      {eol.error ? (
-        <ErrorBox message={eol.error.message} />
-      ) : (
-        eol.data && eol.data.length > 0 && <EolPanel items={eol.data} />
       )}
     </div>
   );

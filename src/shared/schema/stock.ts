@@ -36,6 +36,7 @@ export const RankingRowSchema = StockMetricsSchema.extend({
   rank: z.number(),
   strategyScore: StrategyScoreSchema,
   snapshotAt: z.string(),
+  priceDate: z.string().nullable().optional(),
 });
 
 export const FinancialStatementSchema = z.object({
@@ -83,6 +84,7 @@ export const StockDetailSchema = z.object({
   profile: StockProfileSchema,
   history: z.array(FinancialStatementSchema),
   strategies: z.record(z.string(), StrategyScoreSchema),
+  priceDate: z.string().nullable().optional(),
 });
 
 export const StrategiesFileSchema = z.array(StrategyMetaSchema);
@@ -126,3 +128,18 @@ export const PerformanceStateSchema = z.object({
 export type PerformanceFile = z.infer<typeof PerformanceFileSchema>;
 export type PerformanceState = z.infer<typeof PerformanceStateSchema>;
 export type PerformancePoint = z.infer<typeof PerformancePointSchema>;
+
+export const AdjustmentSchema = z.object({
+  code: z.string(),
+  date: z.string(),
+  factor: z.number().positive(),
+});
+
+// 株式分割・併合の調整係数。dates は取得済みの日で、休場日も含む。collector だけが使うので web には配らない。
+export const AdjustmentsFileSchema = z.object({
+  dates: z.array(z.string()),
+  entries: z.array(AdjustmentSchema),
+});
+
+export type Adjustment = z.infer<typeof AdjustmentSchema>;
+export type AdjustmentsFile = z.infer<typeof AdjustmentsFileSchema>;

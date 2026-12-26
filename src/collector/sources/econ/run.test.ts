@@ -327,6 +327,7 @@ describe('run with an LLM key', () => {
     expect(result.errors).toHaveLength(1);
     expect(result.errors[0]).toMatch(/^risk assessment failed: /);
     expect(NewsFileSchema.parse(read('news.json')).every((a) => a.summaryJa !== '')).toBe(true);
+    expect(result.forceFailed).toBe(false);
   });
 
   it('keeps articles pending, and spends no attempt, when every summary call fails', async () => {
@@ -345,6 +346,19 @@ describe('run with an LLM key', () => {
     expect(news.every((a) => a.summaryJa === '' && a.summaryAttempts === undefined)).toBe(true);
     expect(result.counts).toMatchObject({ summariesAttempted: 10, summariesFailed: 10 });
     expect(result.errors).toEqual(['10 of 10 summaries failed']);
+    expect(result.forceFailed).toBe(true);
+  });
+
+  it('fails the run when there is nothing to summarize and the assessment fails', async () => {
+    useWorld(llmWorld());
+    await run(KEYED);
+    server.resetHandlers();
+    useWorld(llmWorld({ groq: () => HttpResponse.json({ error: { message: 'bad request' } }, { status: 400 }) }));
+
+    const result = await run(KEYED);
+
+    expect(result.counts).toMatchObject({ summariesAttempted: 0 });
+    expect(result.forceFailed).toBe(true);
   });
 
   it('publishes relevant news, drops the noise and remembers its ids', async () => {

@@ -1,6 +1,7 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { DIGEST_DATE_PATTERN, type Article, type Digest } from '../../../shared/schema/tech';
+import { DIGEST_DATE_PATTERN, DigestSchema, type Article, type Digest } from '../../../shared/schema/tech';
+import { readJson } from '../../core/io';
 import { generateStructured, type LlmConfig } from '../../core/llm';
 import {
   buildDigestPrompt,
@@ -16,6 +17,33 @@ export const DIGEST_MAX_CANDIDATES = 30;
 // security の記事が少ない日は余りを他のカテゴリに回す。多い日でも他のカテゴリが全滅しないよう、枠は下限として働く。
 // 枠の中は各 source の先頭 1 件を先に取る。importance 順だけだと、高頻度の feed の `高` が枠を埋めて低頻度の feed が落ちる。
 export const DIGEST_SECURITY_RESERVED = 12;
+
+export const DIGEST_MAX_AGE_DAYS = 7;
+export const DIGEST_DEDUPE_DAYS = 3;
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+const JST_DATE = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo' });
+
+export const toJstDate = (date: Date): string => JST_DATE.format(date);
+
+/** 当日を除く過去 DIGEST_DEDUPE_DAYS 日のダイジェストに載った URL。読めない日は飛ばす。 */
+export function readFeaturedUrls(dir: string, now: Date): Set<string> {
+  const urls = new Set<string>();
+  for (let daysAgo = 1; daysAgo <= DIGEST_DEDUPE_DAYS; daysAgo++) {
+    const name = `digest/${toJstDate(new Date(now.getTime() - daysAgo * MS_PER_DAY))}.json`;
+    try {
+      const digest = readJson(dir, name, DigestSchema.nullable(), null);
+      for (const section of digest?.sections ?? []) for (const h of section.highlights) urls.add(h.url);
+    } catch (e) {
+      console.warn(`  ${name}: unreadable, not used for dedupe`, e);
+    }
+  }
+  return urls;
+}
+
+export function filterFreshForDigest(articles: readonly Article[], now: Date, featuredUrls: ReadonlySet<string>): Article[] {
+  const since = now.getTime() - DIGEST_MAX_AGE_DAYS * MS_PER_DAY;
+  return articles.filter((a) => new Date(a.publishedAt).getTime() >= since && !featuredUrls.has(a.originalUrl));
+}
 
 const IMPORTANCE_RANK: Record<Article['importance'], number> = { 高: 0, 中: 1, 低: 2 };
 
@@ -74,21 +102,22 @@ export function assembleDigest(draft: DigestDraft, candidates: readonly Article[
     }))
     .filter((section) => section.highlights.length > 0);
   return {
-    date: now.toISOString().slice(0, 10),
+    date: toJstDate(now),
     generatedAt: now.toISOString(),
     overviewJa: draft.overviewJa,
     sections,
   };
 }
 
-/** 要約済みの記事がなければ null。LLM の失敗は throw する。 */
+/** 候補になる記事がなければ null。LLM の失敗は throw する。 */
 export async function buildDigest(
   articles: readonly Article[],
   now: Date,
   config: LlmConfig,
   signal?: AbortSignal,
+  featuredUrls: ReadonlySet<string> = new Set(),
 ): Promise<Digest | null> {
-  const candidates = selectDigestCandidates(articles);
+  const candidates = selectDigestCandidates(filterFreshForDigest(articles, now, featuredUrls));
   if (candidates.length === 0) return null;
   const draft = await generateStructured(DigestDraftSchema, buildDigestPrompt(candidates), {
     system: DIGEST_SYSTEM,

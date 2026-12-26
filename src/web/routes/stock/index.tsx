@@ -8,6 +8,7 @@ import { Loading } from '../../ui/Loading';
 import { PerformanceChart } from '../../features/stock/components/PerformanceChart';
 import { RankingFilters } from '../../features/stock/components/RankingFilters';
 import { RankingTable } from '../../features/stock/components/RankingTable';
+import { PriceDateNote } from '../../features/stock/components/PriceDateNote';
 import { StockError } from '../../features/stock/components/StockError';
 import { StrategySelector } from '../../features/stock/components/StrategySelector';
 import { DEFAULT_STRATEGY, rankingSearchSchema } from '../../features/stock/composables/rankingSearch';
@@ -61,6 +62,7 @@ function StockRankingPage() {
         {ranking.strategyMeta?.description && (
           <p className="mt-1 text-sm text-fg-muted">{ranking.strategyMeta.description}</p>
         )}
+        <PriceDateNote priceDate={ranking.priceDate} />
       </div>
 
       {ranking.sourceCount === 0 ? (

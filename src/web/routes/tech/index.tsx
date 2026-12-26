@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { AnyMetaSchema } from '../../../shared/schema/meta';
-import { ArticlesFileSchema, EolFileSchema } from '../../../shared/schema/tech';
+import { ArticlesFileSchema, EolFileSchema, KevFileSchema } from '../../../shared/schema/tech';
 import { sourceQueryOptions } from '../../composables/useSourceQuery';
 import { ArticlesPage } from '../../features/tech/pages/ArticlesPage';
 import { articlesSearchSchema } from '../../features/tech/search';
@@ -12,6 +12,7 @@ export const Route = createFileRoute('/tech/')({
     await Promise.all([
       queryClient.prefetchQuery(sourceQueryOptions('tech', 'articles.json', ArticlesFileSchema)),
       queryClient.prefetchQuery(sourceQueryOptions('tech', 'eol.json', EolFileSchema)),
+      queryClient.prefetchQuery(sourceQueryOptions('tech', 'kev.json', KevFileSchema)),
       queryClient.prefetchQuery(sourceQueryOptions('tech', 'meta.json', AnyMetaSchema)),
     ]);
   },

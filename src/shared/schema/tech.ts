@@ -28,6 +28,11 @@ export const ArticleSchema = z.object({
   summaryJa: z.string(),
   // 要約に失敗した回数。collector が上限で打ち切るために持つ。成功すると消える。
   summaryAttempts: z.number().int().min(0).optional(),
+  // feed の本文抜粋。要約の入力にだけ使い、要約できたら消す。
+  excerpt: z.string().optional(),
+  cves: z.array(z.string()).optional(),
+  // CISA KEV（悪用が確認された脆弱性）に載る CVE を含む
+  kev: z.boolean().optional(),
 });
 
 export const EolItemSchema = z.object({
@@ -37,6 +42,16 @@ export const EolItemSchema = z.object({
   latest: z.string().optional(),
   // 負の値はすでに EOL を過ぎている
   daysLeft: z.number(),
+});
+
+export const KevItemSchema = z.object({
+  cve: z.string(),
+  vendor: z.string(),
+  product: z.string(),
+  name: z.string(),
+  dateAdded: z.string(),
+  dueDate: z.string(),
+  ransomware: z.boolean(),
 });
 
 export const DigestHighlightSchema = z.object({
@@ -66,8 +81,10 @@ export const DigestIndexSchema = z.object({
 
 export const ArticlesFileSchema = z.array(ArticleSchema);
 export const EolFileSchema = z.array(EolItemSchema);
+export const KevFileSchema = z.array(KevItemSchema);
 
 export type Article = z.infer<typeof ArticleSchema>;
 export type EolItem = z.infer<typeof EolItemSchema>;
+export type KevItem = z.infer<typeof KevItemSchema>;
 export type Digest = z.infer<typeof DigestSchema>;
 export type DigestIndex = z.infer<typeof DigestIndexSchema>;
