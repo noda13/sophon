@@ -10,7 +10,7 @@
 - `src/collector`：source ごとのデータ収集。`src/collector/sources` に stock、tech、issue、econ の実装があり、`core` が LLM 呼び出しや入出力を担う
 - `src/web`：React と TanStack Router の web アプリ
 - `src/shared`：collector と web が共有する型（zod スキーマ）。両者が同じスキーマで JSON を読み書きする
-- `data` ブランチ：収集結果の JSON。コードとは別に、履歴を持たない単一コミットで管理する
+- `data` ブランチ：収集結果の JSON。コードとは別に、履歴を持たない単一コミットで管理する。stock と、econ の指標やリスク評価は置かない（[公開する範囲](#公開する範囲)）
 - `scripts/build-site.mjs`：vite build の結果に `data` ブランチの JSON を重ね、Pages 用の `dist/` を作る
 
 GitHub Pages のパスは `/sophon/` 。
@@ -45,12 +45,11 @@ Node 26 以上と pnpm が要る。
 
 | source | cron |
 |---|---|
-| stock | `17 8 * * 1-5`（平日） |
 | tech | `17 17 * * *` |
 | issue | `17 22 * * *` |
 | econ | `17 0 * * *` |
 
-手動で実行するときは workflow_dispatch の `source` 入力で `all`、`stock`、`tech`、`issue`、`econ` から選ぶ。
+手動で実行するときは workflow_dispatch の `source` 入力で `all`、`tech`、`issue`、`econ` から選ぶ。
 実行できるのは `main` ブランチだけで、ほかのブランチを選ぶと collect ジョブは飛ばされる（API キーを `main` 以外のコードに渡さないため）。
 実行は source が違っても直列に流す。publish ジョブは実行開始時点の `data` を元にした全体で `data` ブランチを置き換えるため、並列にすると先に公開された更新が消える。
 待機できる run は 1 つだけなので、手動で続けて dispatch するときは、前の run が終わってから起動する。2 つ続けると、待機中の run が取り消される。
@@ -68,13 +67,13 @@ Node 26 以上と pnpm が要る。
 
 tech、issue、econ は、LLM を設定していないときに加え、LLM のバッチがすべて失敗したときも収集を失敗扱いにする。
 判定に使うのは tech と econ では記事の要約、issue では分類である。
-判定に使うバッチがない実行では、後段（tech はダイジェスト、issue はアイデア生成、econ はリスク評価）がすべて失敗すると失敗扱いにする。
+判定に使うバッチがない実行では、後段（tech はダイジェスト、issue はアイデア生成、econ は手元だけで実行するリスク評価）がすべて失敗すると失敗扱いにする。
 一部の失敗は `partial` になる。
 
 LLM で処理するのは、tech の要約、issue の分類、econ の要約とも 1 回の実行で 100 件までである。
 issue のアイデア生成は 20 件までである。
 issue の分類で社会課題ではないと判定した記事（`out_of_scope`）は、一覧、集計、アイデア生成から除く。
-econ のリスク評価には、要約済みの新しい 50 件から関連度の高い順に 20 件を渡す。
+econ のリスク評価（手元だけで実行する）には、要約済みの新しい 50 件から関連度の高い順に 20 件を渡す。
 
 notify ジョブは、`collect-failure` ラベルの Issue を source ごとに作る。
 すでに開いている Issue があれば、新しい Issue は作らずコメントを追記する。
@@ -88,21 +87,57 @@ notify ジョブは、`collect-failure` ラベルの Issue を source ごとに�
 
 - セキュリティアップデート。`/tech` で使用技術を登録していれば関係するもの、未登録なら critical のみ
 - 直近 7 日に追加された KEV、直近 7 日の重要度が高い security 記事、90 日以内の EOL
-- 7 日以内の経済予定と、経済の総合リスク
+- 7 日以内の経済予定と、経済の総合リスク（総合リスクは開発サーバーだけ）
 - 収集が `failed` / `partial`、またはデータが古い source の警告（古いとみなすのは stock が 80 時間、tech と issue が 36 時間、econ が 72 時間を超えたとき）
 
 セキュリティアップデート、KEV、記事のうち、前回の訪問で見ていなかった項目には「新着」を付ける。
 訪問日時と見た項目の ID はブラウザの localStorage にだけ保存する。30 分以内の再読み込みは同じ訪問とみなし、初回訪問では付けない。
 
+## 公開する範囲
+
+このリポジトリと公開サイトは公開されているので、市場の数値は公開せず、手元だけで扱う。
+公開するのは tech、issue と、econ のニュースと経済予定である。
+
+- stock は ETF も含めてすべて手元だけで扱う。`collect.yml` は収集しない
+- econ の指標（Yahoo）と、指標を入力に使うリスク評価と総合リスクも手元だけで扱う。`collect.yml` は `SOPHON_PUBLIC_DATA=1` で収集し、指標を取得せず、リスク評価もしない
+- `collect.yml` は `data` ブランチに残る `stock/` と econ の指標・リスク評価のファイルを毎回削除する
+- `scripts/build-site.mjs` は、tech、issue と、econ の `news.json`、`events.json`、`meta.json` だけを `dist/` にコピーする
+- 本番ビルドでは stock の画面と、econ の指標、リスク評価、総合リスクを出さない。`pnpm dev` ではすべて出る
+
+手元では環境変数 `SOPHON_PUBLIC_DATA` を指定せずに `pnpm collect stock` や `pnpm collect econ` を実行し、`pnpm dev` で見る。
+`data/` に `data` ブランチを取り込み直すと、手元で集めたデータは残らないことがある。
+
 ## econ の指標の推移
+
+指標の推移は手元だけで扱う（[公開する範囲](#公開する範囲)）。
 
 econ の収集は、指標の日次の値を `data/econ/indicators-history.json` に 90 日分残し、`/econ` に推移のグラフを出す。
 30 日以上前の値がない指標は、Yahoo chart API から過去 3 か月分を取り直す。
 
 ## stock の収集
 
-J-Quants の無料プランを使うため、株価は約 12 週間遅れている。
+J-Quants の規約はデータの再配布を禁じている。
+stock は手元で収集して開発サーバーで見る（[公開する範囲](#公開する範囲)）。
+
+`pnpm collect` は `.env` を読まないので、環境変数はシェルで渡す。
+
+```sh
+JQUANTS_API_KEY=<key> pnpm collect stock
+pnpm dev
+```
+
+`.env` に書く場合は、次のように読み込ませる。
+
+```sh
+pnpm exec tsx --env-file=.env src/collector/cli.ts stock
+```
+
+株価の基準日は、既定では実行日の 84 日（12 週間）前で、無料プランに合わせている。
+有料の Light プランでは `JQUANTS_LAG_DAYS=0` を指定すると、直近の株価を取る。
 画面には、株価の基準日を表示する。
+
+`data/` に `data` ブランチを取り込み直すと、そこにない個別株のファイルは手元に残らないことがある。
+成績推移は実行を重ねて蓄積するため、残したい場合は `performance.json` と `performance-state.json` を退避する。
 
 取得する期間は過去 500 日分である。
 リクエストの間隔は `/fins/summary` が 1.2 秒、ほかのエンドポイントが 13 秒である。
@@ -205,7 +240,6 @@ Settings > Secrets and variables > Actions に登録する。
 |---|---|
 | `GEMINI_API_KEY` | Gemini の API キー |
 | `GROQ_API_KEY` | Groq の API キー |
-| `JQUANTS_API_KEY` | J-Quants の API キー（stock） |
 | `RSSHUB_URL` | RSSHub の URL |
 | `LLM_PROVIDER` | 任意。`groq` か `gemini` を指定する |
 

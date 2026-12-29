@@ -26,7 +26,7 @@ describe('useEconDashboard', () => {
     expect(result.current.topNews.length).toBeLessThanOrEqual(20);
     expect(result.current.trend.length).toBeGreaterThan(0);
     expect(result.current.freshness.generatedAt).toBeInstanceOf(Date);
-    // 実データは古いので、3日の閾値を超えて stale になる
+    // フィクスチャの日付は古いので、3日の閾値を超えて stale になる
     expect(result.current.freshness.isStale).toBe(true);
   });
 

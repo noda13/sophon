@@ -1,4 +1,4 @@
-import { Link, createFileRoute } from '@tanstack/react-router';
+import { Link, createFileRoute, redirect } from '@tanstack/react-router';
 import { Disclaimer } from '../../ui/Disclaimer';
 import { FreshnessBadge } from '../../ui/FreshnessBadge';
 import { Loading } from '../../ui/Loading';
@@ -11,8 +11,12 @@ import { StrategyScoreCard } from '../../features/stock/components/StrategyScore
 import { stockQueryOptions } from '../../features/stock/composables/stockQueries';
 import { useStockDetail, useStockFreshness } from '../../features/stock/composables/useStockDetail';
 import { t } from '../../features/stock/logic/i18n';
+import { showsMarketData } from '../../features/stock/logic/visibility';
 
 export const Route = createFileRoute('/stock/$code')({
+  beforeLoad: () => {
+    if (!showsMarketData()) throw redirect({ to: '/', replace: true });
+  },
   loader: async ({ context: { queryClient }, params }) => {
     void queryClient.prefetchQuery(stockQueryOptions.meta());
     // スコアの表示名は補助情報なので、取得に失敗しても銘柄の詳細は出す

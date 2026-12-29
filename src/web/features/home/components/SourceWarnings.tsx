@@ -1,6 +1,7 @@
 import { AnyMetaSchema, type SourceId, SourceIdSchema } from '../../../../shared/schema/meta';
 import { useFreshness } from '../../../composables/useFreshness';
 import { useSourceQuery } from '../../../composables/useSourceQuery';
+import { showsMarketData } from '../../stock/logic/visibility';
 import { SOURCE_STALE_AFTER_HOURS } from '../logic/freshness';
 
 function SourceWarning({ source }: { source: SourceId }) {
@@ -21,7 +22,7 @@ function SourceWarning({ source }: { source: SourceId }) {
 export function SourceWarnings() {
   return (
     <div className="mb-3 space-y-1 empty:hidden">
-      {SourceIdSchema.options.map((source) => (
+      {SourceIdSchema.options.filter((source) => source !== 'stock' || showsMarketData()).map((source) => (
         <SourceWarning key={source} source={source} />
       ))}
     </div>

@@ -103,6 +103,45 @@ describe('updatePerformance', () => {
     expect(next?.file.strategies['a']?.at(-1)?.index).toBe(105);
   });
 
+  describe('a gap of several days between runs', () => {
+    // 2026-03-02 (Mon) -> 2026-03-09 (Mon)
+    const between = ['2026-03-03', '2026-03-04', '2026-03-05', '2026-03-06'];
+    const split = (date: string) => ({ code: '1001', date, factor: 0.5 });
+    const run = (dates: string[], entries: ReturnType<typeof split>[], close: number, adjFactor = 1) => {
+      const { file, state } = firstRun();
+      const log: string[] = [];
+      const next = updatePerformance({
+        prevFile: file,
+        prevState: state,
+        rankings: { a: [], b: [] },
+        prices: prices({ '1001': [close, adjFactor], '1002': 220 }),
+        priceDate: '2026-03-09',
+        adjustments: { dates, entries },
+        log: (line) => log.push(line),
+      });
+      return { index: next?.file.strategies['a']?.at(-1)?.index, benchmark: next?.file.benchmark.at(-1)?.index, log };
+    };
+
+    it('applies the factors inside the gap, but not those on or before the previous price date', () => {
+      const result = run(between, [split('2026-03-02'), split('2026-03-04')], 50);
+
+      expect(result).toEqual({ index: 105, benchmark: 105, log: [] });
+    });
+
+    it('multiplies several factors and counts the price date only once', () => {
+      const result = run([...between, '2026-03-09'], [split('2026-03-04'), split('2026-03-09')], 25, 0.5);
+
+      expect(result).toEqual({ index: 105, benchmark: 105, log: [] });
+    });
+
+    it('applies only the price date factor and logs when a weekday in the gap was not fetched', () => {
+      const result = run(between.slice(1), [split('2026-03-04')], 100, 1);
+
+      expect(result.index).toBe(105);
+      expect(result.log).toEqual([expect.stringMatching(/1 weekdays between 2026-03-02 and 2026-03-09/)]);
+    });
+  });
+
   it('skips codes without a price and carries the index forward when none remain', () => {
     const { file, state } = firstRun();
 

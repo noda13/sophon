@@ -505,3 +505,25 @@ describe('fetchMarketData circuit breaker', () => {
     expect(count()).toBe(2);
   });
 });
+
+describe('fetchMarketData lag', () => {
+  it.each([
+    [undefined, '2026-03-10'],
+    [0, '2026-06-02'],
+  ])('lagDays=%s starts from %s', async (lagDays, expected) => {
+    const asked: string[] = [];
+    const stub = {
+      requestCount: 0,
+      listStocks: async () => [{ code: '1301' }],
+      fetchPrices: async (day: Date) => {
+        asked.push(day.toISOString().slice(0, 10));
+        return new Map([['1301', {}]]);
+      },
+      fetchStatementsOn: async () => [],
+    } as unknown as Parameters<typeof fetchMarketData>[0];
+
+    await fetchMarketData(stub, { now: new Date('2026-06-02T00:00:00Z'), lagDays, historyDays: 0 });
+
+    expect(asked).toEqual([expected]);
+  });
+});

@@ -2,7 +2,6 @@ name: Collect data
 
 on:
   schedule:
-    - cron: '17 8 * * 1-5' # stock（平日）
     - cron: '17 17 * * *' # tech
     - cron: '17 22 * * *' # issue
     - cron: '17 0 * * *' # econ
@@ -11,7 +10,7 @@ on:
       source:
         description: '収集する source'
         type: choice
-        options: [all, stock, tech, issue, econ]
+        options: [all, tech, issue, econ]
         default: all
 
 permissions:
@@ -43,27 +42,26 @@ jobs:
           INPUT_SOURCE: ${{ inputs.source }}
         run: |
           case "$SCHEDULE" in
-            '17 8 * * 1-5') sources=stock ;;
             '17 17 * * *') sources=tech ;;
             '17 22 * * *') sources=issue ;;
             '17 0 * * *') sources=econ ;;
             *)
               sources="${INPUT_SOURCE:-all}"
               case "$sources" in
-                all | stock | tech | issue | econ) ;;
+                all | tech | issue | econ) ;;
                 *) echo "invalid source input" >&2; exit 1 ;;
               esac
               ;;
           esac
-          if [ "$sources" = all ]; then sources="stock tech issue econ"; fi
+          if [ "$sources" = all ]; then sources="tech issue econ"; fi
           echo "sources=$sources" >> "$GITHUB_OUTPUT"
 
   collect:
     needs: plan
     runs-on: ubuntu-latest
-    # source=all の最悪値は stock 40 分 + 他 3 つ × 15 分 = 85 分。
+    # source=all の最悪値は 3 つ × 15 分 = 45 分。
     # collector の timeout が先に効いて meta.json に failed が残るよう、それより長くする。
-    timeout-minutes: 90
+    timeout-minutes: 60
     permissions:
       contents: read
     outputs:
@@ -93,6 +91,12 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts
 
+      # data ブランチは公開されるため、残っている市場の数値を source に関係なく消す。
+      - name: Remove market data
+        run: |
+          rm -rf data/stock
+          rm -f data/econ/{indicators,indicators-history,composite-risk,risks,risk-history}.json
+
       # 失敗した source があってもデータの公開と deploy は行い、publish ジョブの最後でワークフローを失敗にする。
       - name: Run collection
         id: collect
@@ -100,10 +104,11 @@ jobs:
         env:
           SOURCES: ${{ needs.plan.outputs.sources }}
           SOPHON_DATA_DIR: data
+          # data ブランチとサイトは公開されるため、市場の数値を作らせない
+          SOPHON_PUBLIC_DATA: '1'
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           RSSHUB_URL: ${{ secrets.RSSHUB_URL }}
-          JQUANTS_API_KEY: ${{ secrets.JQUANTS_API_KEY }}
           # advisory の取得を共有 IP のレート制限から外すため
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         # $SOURCES は単語分割して source 名ごとの引数にする

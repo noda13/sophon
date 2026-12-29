@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 import { ETF_CATEGORIES, ETF_MARKETS } from '../../../shared/schema/etf';
 import { useListSearch } from '../../composables/useListSearch';
 import { CATEGORY_LABELS, EtfTable, MARKET_LABELS } from '../../features/stock/components/EtfTable';
@@ -7,6 +7,7 @@ import { StockError } from '../../features/stock/components/StockError';
 import { StockNav } from '../../features/stock/components/StockNav';
 import { etfSearchSchema } from '../../features/stock/composables/etfSearch';
 import { stockQueryOptions } from '../../features/stock/composables/stockQueries';
+import { showsMarketData } from '../../features/stock/logic/visibility';
 import { formatDateTime } from '../../features/stock/logic/formatters';
 import { t } from '../../features/stock/logic/i18n';
 import { Disclaimer } from '../../ui/Disclaimer';
@@ -16,6 +17,9 @@ import { Select } from '../../ui/Select';
 
 export const Route = createFileRoute('/stock/etf')({
   validateSearch: etfSearchSchema,
+  beforeLoad: () => {
+    if (!showsMarketData()) throw redirect({ to: '/', replace: true });
+  },
   component: EtfPage,
 });
 

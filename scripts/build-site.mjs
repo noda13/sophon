@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { cpSync, copyFileSync, existsSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isPublishable } from './publishable.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist');
@@ -21,11 +22,8 @@ const destData = join(dist, 'data');
 rmSync(destData, { recursive: true, force: true });
 cpSync(dataDir, destData, {
   recursive: true,
-  // seen-ids.json は collector の重複判定用、stock の stocks.json（全銘柄一覧）、adjustments.json（分割・併合の記録）、performance-state.json（成績計算の持ち越し）は collector 用で、画面はどれも読まない。
-  filter: (src) =>
-    !/(^|[\\/])\.git([\\/]|$)/.test(src) &&
-    !src.endsWith('seen-ids.json') &&
-    !/(^|[\\/])stock[\\/](stocks|adjustments|performance-state)\.json$/.test(src),
+  // seen-ids.json は collector の重複判定用で、画面は読まない。
+  filter: (src) => isPublishable(dataDir, src),
 });
 
 // Pages は未知のパスに 404.html を返すため、ディープリンクを SPA の入口へ流す。
