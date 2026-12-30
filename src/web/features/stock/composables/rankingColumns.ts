@@ -1,9 +1,14 @@
 import { createColumnHelper } from '@tanstack/react-table';
-import type { RankingRow } from '../../../../shared/schema/stock';
+import type { LatestQuote, RankingRow, StrategyScore } from '../../../../shared/schema/stock';
 import type { DataTableFeatures } from '../../../composables/useDataTable';
 import { t } from '../logic/i18n';
 
-const helper = createColumnHelper<DataTableFeatures, RankingRow>();
+export type RankingTableRow = RankingRow & {
+  quote: LatestQuote | null;
+  latestScore: StrategyScore | null;
+};
+
+const helper = createColumnHelper<DataTableFeatures, RankingTableRow>();
 
 // null は undefined にして、並べ替えで昇降どちらでも末尾に寄せる
 const orUndefined = (n: number | null): number | undefined => n ?? undefined;
@@ -22,4 +27,44 @@ export const rankingColumns = helper.columns([
   helper.accessor((r) => r.strategyScore.score, { id: 'score', header: t('colScore'), enableGlobalFilter: false }),
 ]);
 
-export type RankingColumnId = 'rank' | 'code' | 'name' | 'sector' | 'marketCap' | 'netCash' | 'ncr' | 'cnper' | 'per' | 'pbr' | 'score';
+const latestColumn = (
+  id: string,
+  header: string,
+  value: (row: RankingTableRow) => number | null | undefined,
+) =>
+  helper.accessor((r) => value(r) ?? undefined, {
+    id,
+    header,
+    enableGlobalFilter: false,
+    // 既定の扱いでは降順のときに値の無い行が先頭に来る
+    sortUndefined: 'last',
+  });
+
+export const rankingColumnsWithLatest = helper.columns([
+  ...rankingColumns,
+  latestColumn('latestPrice', t('colLatestPrice'), (r) => r.quote?.price),
+  latestColumn('change', t('colChange'), (r) => r.quote?.change),
+  latestColumn('latestPer', t('colLatestPer'), (r) => r.quote?.per),
+  latestColumn('latestPbr', t('colLatestPbr'), (r) => r.quote?.pbr),
+  latestColumn('dividendYield', t('colDividendYield'), (r) => r.quote?.dividendYield),
+  latestColumn('latestScore', t('colLatestScore'), (r) => r.latestScore?.score),
+]);
+
+export type RankingColumnId =
+  | 'rank'
+  | 'code'
+  | 'name'
+  | 'sector'
+  | 'marketCap'
+  | 'netCash'
+  | 'ncr'
+  | 'cnper'
+  | 'per'
+  | 'pbr'
+  | 'score'
+  | 'latestPrice'
+  | 'change'
+  | 'latestPer'
+  | 'latestPbr'
+  | 'dividendYield'
+  | 'latestScore';

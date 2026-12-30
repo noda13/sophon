@@ -108,6 +108,27 @@ export type RankingRow = z.infer<typeof RankingRowSchema>;
 export type FinancialStatement = z.infer<typeof FinancialStatementSchema>;
 export type StockDetail = z.infer<typeof StockDetailSchema>;
 
+export const LatestQuoteSchema = z.object({
+  price: z.number(),
+  quotedOn: z.string().nullable(),
+  // ランキングの株価日の終値からの騰落率（0.1 = +10%）
+  change: z.number().nullable(),
+  per: z.number().nullable(),
+  pbr: z.number().nullable(),
+  dividendYield: z.number().nullable(),
+  scores: z.record(z.string(), StrategyScoreSchema).nullable(),
+  suspectedSplit: z.boolean(),
+});
+
+export const LatestFileSchema = z.object({
+  importedAt: z.string(),
+  priceDate: z.string().nullable(),
+  quotes: z.record(z.string(), LatestQuoteSchema),
+});
+
+export type LatestQuote = z.infer<typeof LatestQuoteSchema>;
+export type LatestFile = z.infer<typeof LatestFileSchema>;
+
 export const PERFORMANCE_PICK_COUNT = 20;
 
 export const PerformancePointSchema = z.object({

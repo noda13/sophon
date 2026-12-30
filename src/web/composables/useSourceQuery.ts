@@ -7,6 +7,15 @@ export function sourceUrl(source: SourceId, file: string): string {
   return new URL(`${import.meta.env.BASE_URL}data/${source}/${file}`, globalThis.location.href).href;
 }
 
+export class SourceHttpError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
 function describeIssues(error: z.ZodError): string {
   const shown = error.issues
     .slice(0, 5)
@@ -23,7 +32,9 @@ async function fetchSource<S extends z.ZodType>(
 ): Promise<z.output<S>> {
   const url = sourceUrl(source, file);
   const res = await fetch(url, { signal });
-  if (!res.ok) throw new Error(`${source}/${file} の取得に失敗しました: HTTP ${res.status} ${url}`);
+  if (!res.ok) {
+    throw new SourceHttpError(`${source}/${file} の取得に失敗しました: HTTP ${res.status} ${url}`, res.status);
+  }
 
   let json: unknown;
   try {

@@ -38,19 +38,23 @@ export function computeNetCash(inputs: MetricInputs): number | null {
   return liquid + investSec - totalLiabilities;
 }
 
+export function computeRatios(
+  marketCap: number,
+  netCash: number | null,
+  profit: number | null,
+  equity: number | null,
+): Omit<MetricOutputs, 'netCash'> {
+  const netCashRatio = netCash === null || marketCap <= 0 ? null : netCash / marketCap;
+  const cashNeutralPer = netCash !== null && profit !== null && profit > 0 ? (marketCap - netCash) / profit : null;
+  const per = profit !== null && profit > 0 ? marketCap / profit : null;
+  const pbr = equity !== null && equity > 0 ? marketCap / equity : null;
+
+  return { netCashRatio, cashNeutralPer, per, pbr };
+}
+
 export function computeMetrics(inputs: MetricInputs): MetricOutputs {
   const netCash = computeNetCash(inputs);
-  const netCashRatio = netCash === null || inputs.marketCap <= 0 ? null : netCash / inputs.marketCap;
-
-  const profit = inputs.profit;
-  const cashNeutralPer =
-    netCash !== null && profit !== null && profit > 0 ? (inputs.marketCap - netCash) / profit : null;
-  const per = profit !== null && profit > 0 ? inputs.marketCap / profit : null;
-
-  const equity = inputs.equity;
-  const pbr = equity !== null && equity > 0 ? inputs.marketCap / equity : null;
-
-  return { netCash, netCashRatio, cashNeutralPer, per, pbr };
+  return { netCash, ...computeRatios(inputs.marketCap, netCash, inputs.profit, inputs.equity) };
 }
 
 const MS_PER_DAY = 24 * 3_600_000;
