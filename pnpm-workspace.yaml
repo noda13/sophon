@@ -1,0 +1,13 @@
+# 公開から 3 日（分）たっていない版は解決しない。dependabot の cooldown と合わせている。
+minimumReleaseAge: 4320
+
+allowBuilds:
+  esbuild: true
+
+packageExtensions:
+  '@testing-library/jest-dom':
+    peerDependencies:
+      vitest: '*'
+    peerDependenciesMeta:
+      vitest:
+        optional: true
