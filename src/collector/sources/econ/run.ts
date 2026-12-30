@@ -7,6 +7,7 @@ import {
   NewsFileSchema,
   RiskHistoryFileSchema,
   RisksFileSchema,
+  type EconomicIndicator,
   type IndicatorHistory,
   type RiskAssessment,
 } from '../../../shared/schema/econ';
@@ -29,6 +30,8 @@ const CompositeFileSchema = CompositeRiskSchema.nullable();
 async function run(ctx: RunContext): Promise<RunResult> {
   const { dir, now, env, signal } = ctx;
   const errors: string[] = [];
+  // 公開先に市場の数値を出せないため、指標と、指標を入力に含むリスク評価は作らない
+  const publicData = env.SOPHON_PUBLIC_DATA === '1';
 
   const coverageWarning = checkEventCoverage(now);
   if (coverageWarning) {
@@ -59,16 +62,20 @@ async function run(ctx: RunContext): Promise<RunResult> {
   });
   for (const { source, reason } of failures) errors.push(`RSS failed: ${source} (${reason})`);
 
-  console.log('--- Indicators ---');
   const indicatorFailures: IndicatorFailure[] = [];
   const series: IndicatorHistory = {};
-  const backfill = needsBackfill(indicatorHistory, ASSETS.map((a) => a.code), now);
-  const indicators = await collectIndicators(prevIndicators, now, { signal, failures: indicatorFailures, backfill, series });
-  const unavailable = unavailableIndicators(indicators);
-  if (unavailable.length > 0) {
-    const reasonOf = new Map(indicatorFailures.map((f) => [f.code, f.reason]));
-    const labels = unavailable.map((code) => (reasonOf.has(code) ? `${code} (${reasonOf.get(code)})` : code));
-    errors.push(`indicators unavailable or stale: ${labels.join(', ')}`);
+  let indicators: EconomicIndicator[] = [];
+  let unavailable: string[] = [];
+  if (!publicData) {
+    console.log('--- Indicators ---');
+    const backfill = needsBackfill(indicatorHistory, ASSETS.map((a) => a.code), now);
+    indicators = await collectIndicators(prevIndicators, now, { signal, failures: indicatorFailures, backfill, series });
+    unavailable = unavailableIndicators(indicators);
+    if (unavailable.length > 0) {
+      const reasonOf = new Map(indicatorFailures.map((f) => [f.code, f.reason]));
+      const labels = unavailable.map((code) => (reasonOf.has(code) ? `${code} (${reasonOf.get(code)})` : code));
+      errors.push(`indicators unavailable or stale: ${labels.join(', ')}`);
+    }
   }
 
   let freshRisks: RiskAssessment[] | null = null;
@@ -81,15 +88,17 @@ async function run(ctx: RunContext): Promise<RunResult> {
     llmDown = summaries.allBatchesThrew;
     if (summaries.failed > 0) errors.push(`${summaries.failed} of ${summaries.attempted} summaries failed`);
 
-    console.log(`--- LLM (${llm.provider}): Risk Assessment ---`);
-    try {
-      freshRisks = await assess(news, indicators, prevRisks, llm, now, { signal });
-    } catch (e) {
-      const message = e instanceof Error ? e.message : String(e);
-      // 要約対象がない実行では、リスク評価の成否だけが LLM の生死を表す。
-      if (summaries.batches === 0) llmDown = true;
-      console.error('Assessment failed:', message);
-      errors.push(`risk assessment failed: ${message}`);
+    if (!publicData) {
+      console.log(`--- LLM (${llm.provider}): Risk Assessment ---`);
+      try {
+        freshRisks = await assess(news, indicators, prevRisks, llm, now, { signal });
+      } catch (e) {
+        const message = e instanceof Error ? e.message : String(e);
+        // 要約対象がない実行では、リスク評価の成否だけが LLM の生死を表す。
+        if (summaries.batches === 0) llmDown = true;
+        console.error('Assessment failed:', message);
+        errors.push(`risk assessment failed: ${message}`);
+      }
     }
   } else {
     console.log('No LLM API key set (GROQ_API_KEY or GEMINI_API_KEY); skipping summaries and risk assessment');
@@ -101,10 +110,12 @@ async function run(ctx: RunContext): Promise<RunResult> {
   const files: Record<string, JsonFile> = {
     'news.json': jsonFile(NewsFileSchema, published),
     'seen-ids.json': jsonFile(SeenIdsSchema, nextSeenIds(seenIds, news)),
-    'indicators.json': jsonFile(IndicatorsFileSchema, indicators),
     'events.json': jsonFile(EventsFileSchema, events),
-    'indicators-history.json': jsonFile(IndicatorHistoryFileSchema, updateIndicatorHistory(indicatorHistory, series, now)),
   };
+  if (!publicData) {
+    files['indicators.json'] = jsonFile(IndicatorsFileSchema, indicators);
+    files['indicators-history.json'] = jsonFile(IndicatorHistoryFileSchema, updateIndicatorHistory(indicatorHistory, series, now));
+  }
 
   let risks = prevRisks;
   if (freshRisks) {
@@ -114,7 +125,7 @@ async function run(ctx: RunContext): Promise<RunResult> {
     const composite = computeComposite(risks, prevComposite?.compositeScore ?? 0);
     if (composite) files['composite-risk.json'] = jsonFile(CompositeFileSchema, composite);
     else errors.push('composite not updated: risk assessments do not cover every category');
-  } else if (!prevComposite) {
+  } else if (!publicData && !prevComposite) {
     // Lets the dashboard show a composite for data that predates composite-risk.json.
     const composite = computeComposite(prevRisks, 0);
     if (composite) files['composite-risk.json'] = jsonFile(CompositeFileSchema, composite);
@@ -129,9 +140,11 @@ async function run(ctx: RunContext): Promise<RunResult> {
       articles: published.length,
       summariesAttempted: summaries.attempted,
       summariesFailed: summaries.failed,
-      indicators: indicators.length,
-      unavailableIndicators: unavailable.length,
-      risks: risks.length,
+      ...(!publicData && {
+        indicators: indicators.length,
+        unavailableIndicators: unavailable.length,
+        risks: risks.length,
+      }),
       events: events.length,
     },
     errors,

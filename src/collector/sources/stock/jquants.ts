@@ -408,6 +408,7 @@ function asString(v: string | number | undefined): string | undefined {
 
 export interface FetchMarketDataOptions {
   now: Date;
+  lagDays?: number;
   historyDays?: number;
   signal?: AbortSignal;
   log?: (line: string) => void;
@@ -423,7 +424,7 @@ export async function fetchMarketData(client: JQuantsClient, opts: FetchMarketDa
   const stocks = await client.listStocks();
   if (stocks.length === 0) throw new Error('[jquants] /equities/master returned 0 stocks; check the API key and plan');
 
-  let priceDay = previousWeekday(new Date(opts.now.getTime() - FREE_TIER_LAG_DAYS * MS_PER_DAY));
+  let priceDay = previousWeekday(new Date(opts.now.getTime() - (opts.lagDays ?? FREE_TIER_LAG_DAYS) * MS_PER_DAY));
   let prices = await client.fetchPrices(priceDay);
   for (let tries = 0; prices.size === 0 && tries < 5; tries++) {
     priceDay = previousWeekday(new Date(priceDay.getTime() - MS_PER_DAY));

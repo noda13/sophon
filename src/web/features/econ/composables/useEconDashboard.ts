@@ -13,6 +13,7 @@ import type { RiskAssessment, RiskCategory } from '../../../../shared/schema/eco
 import { AnyMetaSchema } from '../../../../shared/schema/meta';
 import { useFreshness } from '../../../composables/useFreshness';
 import { sourceQueryOptions, useSourceQuery } from '../../../composables/useSourceQuery';
+import { showsMarketData } from '../../stock/logic/visibility';
 import { buildTrend, selectTopNews } from '../logic/dashboard';
 import { filterRecentHistory } from '../logic/history';
 import { RISK_CATEGORIES } from '../logic/riskColors';
@@ -33,15 +34,20 @@ export const econQueries = {
 
 // loader から呼ぶ。prefetchQuery は失敗しても throw しないので、画面側が各セクションのエラーを出す
 export async function prefetchEconDashboard(queryClient: QueryClient): Promise<void> {
-  await Promise.all([
+  const published = [
     queryClient.prefetchQuery(econQueries.news()),
-    queryClient.prefetchQuery(econQueries.risks()),
-    queryClient.prefetchQuery(econQueries.history()),
-    queryClient.prefetchQuery(econQueries.indicators()),
-    queryClient.prefetchQuery(econQueries.composite()),
     queryClient.prefetchQuery(econQueries.events()),
     queryClient.prefetchQuery(econQueries.meta()),
-  ]);
+  ];
+  const marketData = showsMarketData()
+    ? [
+        queryClient.prefetchQuery(econQueries.risks()),
+        queryClient.prefetchQuery(econQueries.history()),
+        queryClient.prefetchQuery(econQueries.indicators()),
+        queryClient.prefetchQuery(econQueries.composite()),
+      ]
+    : [];
+  await Promise.all([...published, ...marketData]);
 }
 
 export interface SectionState {

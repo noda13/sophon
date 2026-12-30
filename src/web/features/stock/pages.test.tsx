@@ -154,7 +154,7 @@ describe('/stock', () => {
       ),
     );
     renderAt('/stock');
-    expect(await screen.findByText('株価基準日 2026-10-02(約 12 週遅れ)')).toBeTruthy();
+    expect(await screen.findByText('株価基準日 2026-10-02')).toBeTruthy();
   });
 
   it('戦略タブを出し、URL の戦略で別のランキングを読む', async () => {
@@ -315,29 +315,29 @@ describe('/stock の成績推移', () => {
 
 describe('/stock/$code', () => {
   it('概要、財務グラフの見出し、スコア、外部リンクを出す', async () => {
-    const detail = StockDetailSchema.parse(readLegacyJson('stock', 'stock-1301.json'));
-    renderAt('/stock/1301');
+    const detail = StockDetailSchema.parse(readLegacyJson('stock', 'stock-0001.json'));
+    renderAt('/stock/0001');
 
     expect(await screen.findByRole('heading', { name: detail.profile.name })).toBeTruthy();
     expect(screen.getByText('財務推移（単位：億円）')).toBeTruthy();
     expect(screen.getByText('投資視点スコア')).toBeTruthy();
     expect(screen.getAllByRole('meter')).toHaveLength(Object.keys(detail.strategies).length);
-    expect(screen.getByRole('link', { name: /kabutan/ }).getAttribute('href')).toContain('code=1301');
+    expect(screen.getByRole('link', { name: /kabutan/ }).getAttribute('href')).toContain('code=0001');
     expect(screen.getByRole('link', { name: /ランキングに戻る/ }).getAttribute('href')).toBe('/stock');
   });
 
   it('株価基準日があれば出し、無い旧データでは出さない', async () => {
-    const detail = StockDetailSchema.parse(readLegacyJson('stock', 'stock-1301.json'));
-    renderAt('/stock/1301');
+    const detail = StockDetailSchema.parse(readLegacyJson('stock', 'stock-0001.json'));
+    renderAt('/stock/0001');
     await screen.findByRole('heading', { name: detail.profile.name });
     expect(screen.queryByText(/株価基準日/)).toBeNull();
     cleanup();
 
     server.use(
-      http.get('*/data/stock/stocks/1301.json', () => HttpResponse.json({ ...detail, priceDate: '2026-10-02' })),
+      http.get('*/data/stock/stocks/0001.json', () => HttpResponse.json({ ...detail, priceDate: '2026-10-02' })),
     );
-    renderAt('/stock/1301');
-    expect(await screen.findByText('株価基準日 2026-10-02(約 12 週遅れ)')).toBeTruthy();
+    renderAt('/stock/0001');
+    expect(await screen.findByText('株価基準日 2026-10-02')).toBeTruthy();
   });
 
   it('存在しない銘柄はエラーを出し、ランキングへ戻れる', async () => {

@@ -16,8 +16,8 @@ function wrapperFor() {
 
 describe('useStockDetail', () => {
   it('銘柄の概要、財務の推移、戦略ごとのスコアを返す', async () => {
-    const raw = StockDetailSchema.parse(readLegacyJson('stock', 'stock-1301.json'));
-    const { result } = renderHook(() => useStockDetail('1301'), { wrapper: wrapperFor() });
+    const raw = StockDetailSchema.parse(readLegacyJson('stock', 'stock-0001.json'));
+    const { result } = renderHook(() => useStockDetail('0001'), { wrapper: wrapperFor() });
 
     await waitFor(() => expect(result.current.isPending).toBe(false));
     expect(result.current.profile?.name).toBe(raw.profile.name);

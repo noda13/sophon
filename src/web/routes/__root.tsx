@@ -1,5 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { Link, createRootRouteWithContext } from '@tanstack/react-router';
+import { showsMarketData } from '../features/stock/logic/visibility';
 import { AppLayout } from '../layout/AppLayout';
 import type { NavItem } from '../layout/AppLayout';
 import { EmptyState } from '../ui/EmptyState';
@@ -26,6 +27,8 @@ function NotFound() {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  component: () => <AppLayout siteName="sophon" navItems={NAV_ITEMS} />,
+  component: () => (
+    <AppLayout siteName="sophon" navItems={NAV_ITEMS.filter((item) => item.to !== '/stock' || showsMarketData())} />
+  ),
   notFoundComponent: NotFound,
 });

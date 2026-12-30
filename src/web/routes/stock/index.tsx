@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 import { Pagination } from '../../ui/Pagination';
 import { Disclaimer } from '../../ui/Disclaimer';
 import { EmptyState } from '../../ui/EmptyState';
@@ -18,9 +18,13 @@ import { useRanking } from '../../features/stock/composables/useRanking';
 import { useStockFreshness } from '../../features/stock/composables/useStockDetail';
 import { formatDateTime } from '../../features/stock/logic/formatters';
 import { t } from '../../features/stock/logic/i18n';
+import { showsMarketData } from '../../features/stock/logic/visibility';
 
 export const Route = createFileRoute('/stock/')({
   validateSearch: rankingSearchSchema,
+  beforeLoad: () => {
+    if (!showsMarketData()) throw redirect({ to: '/', replace: true });
+  },
   loaderDeps: ({ search }) => ({ strategy: search.strategy ?? DEFAULT_STRATEGY }),
   loader: async ({ context: { queryClient }, deps }) => {
     // 鮮度の表示は補助情報なので、取得に失敗してもページは出す

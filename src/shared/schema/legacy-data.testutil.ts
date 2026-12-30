@@ -1,8 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-// 移行前の配信 JSON のスナップショット。スキーマが実データの形（キー・型）に通ることを確かめるため、中身は加工せず置いている。
-// stock の stock-<code>.json は容量のため業種・市場の異なる数件だけを置いている。
+// 移行前の配信 JSON の形（キー・型）にスキーマが通ることを確かめる。
+// stock と econ はリポジトリが公開のため市場データを再配布できず、同じ形の架空の値を置いている。tech と issue は実データのまま。
 type LegacyApp = 'stock' | 'tech' | 'issue' | 'econ';
 
 export const legacyDataDir = (app: LegacyApp) => resolve(import.meta.dirname, '../testdata/legacy', app);

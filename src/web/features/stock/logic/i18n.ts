@@ -8,7 +8,6 @@ const ja = {
   dataFetchedAt: 'データ取得',
   updatedAt: '更新',
   priceBaseDate: '株価基準日',
-  priceDelayNote: '(約 12 週遅れ)',
   backToRanking: '← ランキングに戻る',
 
   colRank: '順位',
@@ -63,7 +62,7 @@ const ja = {
   performanceBenchmark: '全銘柄平均',
   performanceLatest: '最新の騰落率',
   performanceNote:
-    '株価は無料プランの都合で約 12 週間遅れています。指数は最初の収集日を 100 として数えます。各戦略は上位 20 銘柄を等ウェイトで保有し、価格日ごとに入れ替えた場合の指数です。過去の成績は将来の成果を保証しません。',
+    '指数は最初の収集日を 100 として数えます。各戦略は上位 20 銘柄を等ウェイトで保有し、価格日ごとに入れ替えた場合の指数です。過去の成績は将来の成果を保証しません。',
 } as const;
 
 export type MessageKey = keyof typeof ja;

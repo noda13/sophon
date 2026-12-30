@@ -52,6 +52,15 @@ export function removeStaleDetails(dir: string, keep: Set<string>): void {
   }
 }
 
+function lagDaysFrom(env: NodeJS.ProcessEnv, log: (line: string) => void): number | undefined {
+  const value = env.JQUANTS_LAG_DAYS;
+  if (value === undefined || value === '') return undefined;
+  const raw = Number(value);
+  if (Number.isInteger(raw) && raw >= 0) return raw;
+  log(`JQUANTS_LAG_DAYS=${value} is not a non-negative integer; the default lag is used`);
+  return undefined;
+}
+
 function removeInactiveRankings(dir: string): void {
   for (const { meta } of strategies) {
     if (!meta.active) rmSync(join(dir, `ranking-${meta.id}.json`), { force: true });
@@ -75,7 +84,12 @@ export async function run(ctx: RunContext): Promise<RunResult> {
   const client = createJQuantsClient({ apiKey, requestIntervalMs: requestIntervalFrom(ctx.env), signal: ctx.signal });
   const prevAdjustments = readJson(ctx.dir, 'adjustments.json', AdjustmentsFileSchema.nullable(), null);
   const log = (line: string) => console.log(`  stock: ${line}`);
-  const market = await fetchMarketData(client, { now: ctx.now, signal: ctx.signal, log });
+  const market = await fetchMarketData(client, {
+    now: ctx.now,
+    lagDays: lagDaysFrom(ctx.env, log),
+    signal: ctx.signal,
+    log,
+  });
   ctx.signal?.throwIfAborted();
   const adjustments = await updateAdjustments({
     prev: prevAdjustments,
@@ -143,6 +157,8 @@ export async function run(ctx: RunContext): Promise<RunResult> {
     rankings,
     prices: market.prices,
     priceDate: market.priceDate,
+    adjustments: adjustments.file,
+    log,
   });
   if (performance) {
     files['performance.json'] = jsonFile(PerformanceFileSchema, performance.file);

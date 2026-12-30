@@ -45,7 +45,7 @@ async function renderPage() {
 }
 
 describe('EconDashboardPage', () => {
-  it('実データで主要セクションと免責を描く', async () => {
+  it('配信 JSON で主要セクションと免責を描く', async () => {
     server.use(...econHandlers());
     await renderPage();
 

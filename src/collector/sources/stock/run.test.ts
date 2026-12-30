@@ -190,6 +190,28 @@ describe('stock source run', () => {
     expect(readFileSync(join(dir, 'performance.json'), 'utf-8')).toBe(before);
   });
 
+  it('fetches prices as of JQUANTS_LAG_DAYS before now', async () => {
+    mockApi();
+    const requested: (string | null)[] = [];
+    server.events.on('request:start', ({ request }) => {
+      const url = new URL(request.url);
+      if (url.pathname.endsWith('/equities/bars/daily')) requested.push(url.searchParams.get('date'));
+    });
+
+    await run(ctx({ ...env, JQUANTS_LAG_DAYS: '10' }));
+
+    server.events.removeAllListeners();
+    expect(requested[0]).toBe('20260522');
+  });
+
+  it('warns about an invalid JQUANTS_LAG_DAYS', async () => {
+    mockApi();
+
+    await run(ctx({ ...env, JQUANTS_LAG_DAYS: '-1' }));
+
+    expect(console.log).toHaveBeenCalledWith(expect.stringMatching(/JQUANTS_LAG_DAYS=-1/));
+  });
+
   it.each([
     { name: 'replaces records that still have an inactive strategy', inactive: true, index: 100 },
     { name: 'keeps records without inactive strategies', inactive: false, index: 150 },

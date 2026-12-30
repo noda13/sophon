@@ -7,7 +7,7 @@ export default defineConfig({
         test: {
           name: 'node',
           environment: 'node',
-          include: ['src/shared/**/*.test.ts', 'src/collector/**/*.test.ts'],
+          include: ['src/shared/**/*.test.ts', 'src/collector/**/*.test.ts', 'scripts/**/*.test.mjs'],
         },
       },
       {

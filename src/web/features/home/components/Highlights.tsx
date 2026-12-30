@@ -7,6 +7,7 @@ import { Card } from '../../../ui/Card';
 import { safeHref } from '../../../ui/safeHref';
 import { DeltaBadge } from '../../econ/components/DeltaBadge';
 import { riskLevelConfig } from '../../econ/logic/riskColors';
+import { showsMarketData } from '../../stock/logic/visibility';
 import { useAdvisories } from '../../tech/composables/useAdvisories';
 import { useEol } from '../../tech/composables/useEol';
 import { useKev } from '../../tech/composables/useKev';
@@ -67,11 +68,42 @@ function Rest({ total }: { total: number }) {
   return <p className="text-xs text-fg-subtle">他 {total - HIGHLIGHT_LIMIT} 件</p>;
 }
 
+// 公開サイトには composite-risk.json が無いので、取得ごと省くために分ける
+function CompositeRiskBlock() {
+  const risk = useSourceQuery('econ', 'composite-risk.json', CompositeRiskSchema);
+  return (
+    <Block
+      title="経済の総合リスク"
+      query={risk}
+      more={
+        <Link to="/econ" className={MORE_CLASS}>
+          詳細を見る
+        </Link>
+      }
+    >
+      {(data) => {
+        const config = riskLevelConfig[data.level] ?? riskLevelConfig.moderate!;
+        return (
+          <div className="flex flex-wrap items-baseline gap-2">
+            <span className={`text-2xl font-bold ${config.color}`}>
+              {Number.isFinite(data.compositeScore) ? data.compositeScore : '--'}
+            </span>
+            <span className="text-sm text-fg-subtle">/100</span>
+            <span className={`rounded-full border px-2 py-0.5 text-xs font-bold ${config.borderColor} ${config.color}`}>
+              {config.label}
+            </span>
+            <DeltaBadge delta={data.delta} />
+          </div>
+        );
+      }}
+    </Block>
+  );
+}
+
 export function Highlights({ today = new Date() }: { today?: Date }) {
   const kev = useKev();
   const articles = useSourceQuery('tech', 'articles.json', ArticlesFileSchema);
   const eol = useEol();
-  const risk = useSourceQuery('econ', 'composite-risk.json', CompositeRiskSchema);
   const events = useSourceQuery('econ', 'events.json', EventsFileSchema);
   const advisories = useAdvisories();
   const { matcher } = useTechStack();
@@ -244,31 +276,7 @@ export function Highlights({ today = new Date() }: { today?: Date }) {
             );
           }}
         </Block>
-        <Block
-          title="経済の総合リスク"
-          query={risk}
-          more={
-            <Link to="/econ" className={MORE_CLASS}>
-              詳細を見る
-            </Link>
-          }
-        >
-          {(data) => {
-            const config = riskLevelConfig[data.level] ?? riskLevelConfig.moderate!;
-            return (
-              <div className="flex flex-wrap items-baseline gap-2">
-                <span className={`text-2xl font-bold ${config.color}`}>
-                  {Number.isFinite(data.compositeScore) ? data.compositeScore : '--'}
-                </span>
-                <span className="text-sm text-fg-subtle">/100</span>
-                <span className={`rounded-full border px-2 py-0.5 text-xs font-bold ${config.borderColor} ${config.color}`}>
-                  {config.label}
-                </span>
-                <DeltaBadge delta={data.delta} />
-              </div>
-            );
-          }}
-        </Block>
+        {showsMarketData() && <CompositeRiskBlock />}
       </div>
     </Card>
   );

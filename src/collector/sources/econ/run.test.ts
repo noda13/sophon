@@ -464,3 +464,26 @@ describe('run with unreadable input', () => {
     expect(files()).toEqual(['risks.json']);
   });
 });
+
+describe('SOPHON_PUBLIC_DATA', () => {
+  it('writes only news and events, without calling Yahoo or assessing risk', async () => {
+    const yahoo = vi.fn(() => yahooReply(100));
+    const kinds: GroqKind[] = [];
+    useWorld({
+      yahoo,
+      groq: (kind, prompt) => {
+        kinds.push(kind);
+        return groqReply(summaryFor(prompt));
+      },
+    });
+
+    const result = await run({ ...KEYED, SOPHON_PUBLIC_DATA: '1' });
+
+    expect(yahoo).not.toHaveBeenCalled();
+    expect(kinds).not.toContain('assess');
+    expect(files()).toEqual(['events.json', 'news.json', 'seen-ids.json']);
+    expect(result.counts).not.toHaveProperty('indicators');
+    expect(result.counts).not.toHaveProperty('risks');
+    expect(result.forceFailed).toBeFalsy();
+  });
+});
