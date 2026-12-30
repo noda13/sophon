@@ -21,6 +21,20 @@ const ja = {
   colPer: 'PER',
   colPbr: 'PBR',
   colScore: 'スコア',
+  colLatestPrice: '最新株価',
+  colChange: '騰落率',
+  colLatestPer: '最新PER',
+  colLatestPbr: '最新PBR',
+  colDividendYield: '配当利回り',
+  colLatestScore: '最新スコア',
+  suspectedSplit: '分割の疑い',
+  latestPriceDate: 'RSS 株価',
+  latestDateUnknown: '日付不明',
+  latestScoreScope:
+    '最新の株価とスコアは、各ランキングの上位 20 銘柄を合わせた範囲だけです。圏外の銘柄は、最新の株価なら上位に入る場合でも拾えません。',
+  latestFailed: 'RSS の株価を読み込めませんでした。pnpm quotes import を実行し直してください。',
+  latestStale:
+    'RSS の株価は別の株価基準日を元にしています。RSS の株価を取り直してください（pnpm quotes export を実行し、値を取得して保存したあと pnpm quotes import）。',
 
   strategyLabel: '視点',
   searchLabel: 'コード・銘柄名・業種で検索',

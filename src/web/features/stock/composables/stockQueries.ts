@@ -1,4 +1,5 @@
 import {
+  LatestFileSchema,
   PerformanceFileSchema,
   RankingFileSchema,
   StockDetailSchema,
@@ -15,6 +16,8 @@ export const stockQueryOptions = {
   ranking: (strategy: StrategyId) => sourceQueryOptions('stock', `ranking-${strategy}.json`, RankingFileSchema),
   detail: (code: string) => sourceQueryOptions('stock', `stocks/${encodeURIComponent(code)}.json`, StockDetailSchema),
   performance: () => sourceQueryOptions('stock', 'performance.json', PerformanceFileSchema),
+  // latest.json は `pnpm quotes import` をするまで無いのが普通なので、再試行しない
+  latest: () => ({ ...sourceQueryOptions('stock', 'latest.json', LatestFileSchema), retry: false }),
   etfs: () => sourceQueryOptions('stock', 'etf.json', EtfFileSchema),
   meta: () => sourceQueryOptions('stock', 'meta.json', AnyMetaSchema),
 };

@@ -29,6 +29,8 @@ Node 26 以上と pnpm が要る。
 | `pnpm type-check` | 型検査（`tsc -b`） |
 | `pnpm test` | テストの実行（`vitest run`） |
 | `pnpm collect <source...\|all>` | 収集の実行。source は stock、tech、issue、econ |
+| `pnpm collect:local <source...\|all>` | `.env` を読み込んで収集を実行する |
+| `pnpm quotes <export\|import>` | ランキング上位の株価を [RSS で取り込む](#rss-で最新の株価を取り込むwindows) |
 | `node scripts/build-site.mjs` | 配信物 `dist/` の組み立て。`data/` に `data` ブランチを checkout しておく |
 
 収集結果の出力先は、環境変数 `SOPHON_DATA_DIR` で変えられる（既定は `data/`）。
@@ -126,10 +128,10 @@ JQUANTS_API_KEY=<key> pnpm collect stock
 pnpm dev
 ```
 
-`.env` に書く場合は、次のように読み込ませる。
+`.env` に書く場合は、`pnpm collect:local` で読み込ませる。
 
 ```sh
-pnpm exec tsx --env-file=.env src/collector/cli.ts stock
+pnpm collect:local stock
 ```
 
 株価の基準日は、既定では実行日の 84 日（12 週間）前で、無料プランに合わせている。
@@ -172,6 +174,36 @@ pnpm exec tsx --env-file=.env src/collector/cli.ts stock
 | `performance-state.json` | 次回の成績計算に使う持ち越し状態（配信物には含めない） |
 | `adjustments.json` | 株式分割・併合の調整係数と取得済みの日（配信物には含めない） |
 | `etf.json` | ETF の指標 |
+| `latest.json` | RSS で取り込んだ最新の株価、指標、スコア |
+| `rss/watchlist.csv`、`rss/quotes.csv` | RSS に渡す一覧と、Excel で保存した値 |
+
+### RSS で最新の株価を取り込む（Windows）
+
+無料プランの株価は約 12 週遅れなので、ランキング上位の銘柄の株価だけを MARKET SPEED II RSS で補える。
+対象は、有効な 5 つのランキングの各上位 20 銘柄（重複は 1 つにまとめる）である。
+MARKET SPEED II RSS が動く Windows の Excel で使う。
+
+初回の準備は次のとおり。
+
+1. Node 26 以上を入れ、`npm i -g pnpm@10.33.4` を実行する
+2. このリポジトリを clone し、`pnpm install` を実行する
+3. リポジトリ直下の `.env` に `JQUANTS_API_KEY` を書く。`SOPHON_DATA_DIR` は書かない（`collect:local` は `.env` を読むが `quotes` は読まないので、出力先が食い違う）
+4. 別の端末の成績推移を引き継ぐときは、その端末の `data/stock/` を `data/stock/` にコピーする。Mac に退避した `data/stock-published-20261230/stock/` があれば、その中身を使う
+
+使うときの流れは次のとおり。
+
+1. `pnpm collect:local stock` で J-Quants から収集する（最長 40 分ほど。毎回でなくてよい）
+2. `pnpm quotes export` で `data/stock/rss/watchlist.csv` を書き出す
+3. MARKET SPEED II にログインし、Excel の RSS を接続してから `watchlist.csv` を開く。値が出たら「CSV UTF-8」で `data/stock/rss/quotes.csv` に保存する
+4. `pnpm quotes import` で `data/stock/latest.json` を作る
+5. `pnpm dev` を起動し、ランキングで見る
+
+収集し直したら、`export` と `import` もやり直す。
+`latest.json` の株価基準日がランキングと違うと、画面は最新の株価の列を出さず、取り直しを促す。
+
+ランキングには、最新株価、株価基準日の終値からの騰落率、最新 PER、最新 PBR、配当利回り、最新スコアの列が加わる。
+最新の値が付くのは上の対象の銘柄だけで、最新の株価なら上位に入る圏外の銘柄は拾えない。
+騰落率が -30% 以下か +50% 以上の銘柄は、株式分割の疑いとして PER、PBR、配当利回り、スコアを出さない。
 
 ### ETF
 

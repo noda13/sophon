@@ -2,8 +2,8 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { type ReactNode, useMemo, useState } from 'react';
 import { HttpResponse, http } from 'msw';
-import { describe, expect, it } from 'vitest';
-import { type RankingRow, RankingFileSchema } from '../../../../shared/schema/stock';
+import { describe, expect, it, vi } from 'vitest';
+import { type LatestQuote, type RankingRow, RankingFileSchema } from '../../../../shared/schema/stock';
 import { readLegacyJson } from '../../../../shared/schema/legacy-data.testutil';
 import { OKU_YEN } from '../logic/filters';
 import { makeQueryClient, useStockDataServer } from '../stock.testutil';
@@ -153,5 +153,82 @@ describe('useRanking', () => {
     await waitFor(() => expect(result.current.ranking.isPending).toBe(false));
     expect(result.current.ranking.error).toBeInstanceOf(Error);
     expect(result.current.ranking.sourceCount).toBe(0);
+  });
+});
+
+describe('useRanking の RSS 株価', () => {
+  const PRICE_DATE = '2026-10-02';
+  const [first, second, third] = composite.map((r) => r.code) as [string, string, string];
+  const quote = (score: number | null): LatestQuote => ({
+    price: 100,
+    quotedOn: '2026-12-25',
+    change: 0.1,
+    per: 10,
+    pbr: 1,
+    dividendYield: 0.02,
+    scores: score === null ? null : { composite: { score, reason: 'test', components: {} } },
+    suspectedSplit: score === null,
+  });
+  const serve = (latestPriceDate: string) =>
+    server.use(
+      http.get('*/data/stock/ranking-composite.json', () =>
+        HttpResponse.json(composite.map((r) => ({ ...r, priceDate: PRICE_DATE }))),
+      ),
+      http.get('*/data/stock/latest.json', () =>
+        HttpResponse.json({
+          importedAt: '2026-12-25T00:00:00Z',
+          priceDate: latestPriceDate,
+          quotes: { [first]: quote(null), [second]: quote(20), [third]: quote(80) },
+        }),
+      ),
+    );
+  const columnIds = (ranking: ReturnType<typeof useHarness>['ranking']) => ranking.table.getAllColumns().map((c) => c.id);
+
+  it.each([
+    [true, [third, second]],
+    [false, [second, third]],
+  ])('最新スコアの並べ替え（desc=%s）は値の無い行を末尾に置く', async (desc, head) => {
+    serve(PRICE_DATE);
+    const { result } = setup({ sort: 'latestScore', desc, pageSize: 200 });
+    await waitFor(() => expect(result.current.ranking.latest?.stale).toBe(false));
+
+    const codes = shownRows(result.current.ranking).map((r) => r.code);
+    expect(codes.slice(0, 2)).toEqual(head);
+    expect(codes).toHaveLength(composite.length);
+    expect(result.current.ranking.latest).toEqual({ stale: false, quotedFrom: '2026-12-25', quotedTo: '2026-12-25', count: 3 });
+  });
+
+  it('株価基準日が違えば列を足さず、古いと返す', async () => {
+    serve('2026-09-25');
+    const { result } = setup();
+    await waitFor(() => expect(result.current.ranking.latest).toEqual({ stale: true }));
+    expect(columnIds(result.current.ranking)).not.toContain('latestScore');
+  });
+
+  it('無い列の並べ替えは無視し、警告を出さない', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { result } = setup({ sort: 'latestScore', desc: true });
+    await waitFor(() => expect(result.current.ranking.isPending).toBe(false));
+    expect(shownRows(result.current.ranking)[0]?.code).toBe(first);
+    expect([...warn.mock.calls, ...error.mock.calls].flat().join()).not.toContain('latestScore');
+    expect(result.current.search.sort).toBe('latestScore');
+    vi.restoreAllMocks();
+  });
+
+  it('latest.json が 404 以外で読めなければ失敗を返す', async () => {
+    server.use(http.get('*/data/stock/latest.json', () => HttpResponse.json({ quotes: 1 })));
+    const { result } = setup();
+    await waitFor(() => expect(result.current.ranking.latestFailed).toBe(true));
+    expect(result.current.ranking.error).toBeNull();
+  });
+
+  it('latest.json が無くてもエラーにせず、列を足さない', async () => {
+    const { result } = setup();
+    await waitFor(() => expect(result.current.ranking.isPending).toBe(false));
+    expect(result.current.ranking.error).toBeNull();
+    expect(result.current.ranking.latest).toBeNull();
+    expect(result.current.ranking.latestFailed).toBe(false);
+    expect(columnIds(result.current.ranking)).not.toContain('latestPrice');
   });
 });

@@ -32,6 +32,8 @@ export const Route = createFileRoute('/stock/')({
     // 成績は collector が初回に書くまで 404 になるので、失敗してもページは出す
     void queryClient.prefetchQuery(stockQueryOptions.performance());
     await Promise.all([
+      // 列が揃ってから並べ替えるために待つ。prefetchQuery は失敗しても reject しない
+      queryClient.prefetchQuery(stockQueryOptions.latest()),
       queryClient.ensureQueryData(stockQueryOptions.strategies()),
       queryClient.ensureQueryData(stockQueryOptions.ranking(deps.strategy)),
     ]);
@@ -68,7 +70,7 @@ function StockRankingPage() {
         {ranking.strategyMeta?.description && (
           <p className="mt-1 text-sm text-fg-muted">{ranking.strategyMeta.description}</p>
         )}
-        <PriceDateNote priceDate={ranking.priceDate} />
+        <PriceDateNote priceDate={ranking.priceDate} latest={ranking.latest} latestFailed={ranking.latestFailed} />
       </div>
 
       {ranking.sourceCount === 0 ? (

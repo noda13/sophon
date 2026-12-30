@@ -1,13 +1,14 @@
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import type { RankingRow } from '../../../../shared/schema/stock';
 import type { useDataTable } from '../../../composables/useDataTable';
 import { DataTable } from '../../../ui/DataTable';
-import type { RankingColumnId } from '../composables/rankingColumns';
+import type { RankingColumnId, RankingTableRow } from '../composables/rankingColumns';
 import {
   EMPTY_VALUE,
   formatPbr,
   formatPer,
+  formatPercent,
+  formatPrice,
   formatRatio,
   formatYen,
   netCashRatioTone,
@@ -17,13 +18,13 @@ import { t } from '../logic/i18n';
 import { StrategyScoreBadge } from './StrategyScoreBadge';
 import { TONE_BADGE, TONE_TEXT } from './tones';
 
-type RankingTableInstance = ReturnType<typeof useDataTable<RankingRow>>;
+type RankingTableInstance = ReturnType<typeof useDataTable<RankingTableRow>>;
 
-const RIGHT_ALIGNED = new Set<string>(['rank', 'marketCap', 'netCash', 'ncr', 'cnper', 'per', 'pbr', 'score'] satisfies RankingColumnId[]);
+const RIGHT_ALIGNED = new Set<string>(['rank', 'marketCap', 'netCash', 'ncr', 'cnper', 'per', 'pbr', 'score', 'latestPrice', 'change', 'latestPer', 'latestPbr', 'dividendYield', 'latestScore'] satisfies RankingColumnId[]);
 // 文字列の列は昇順、数値の列は大きい順を最初の並びにする
 const TEXT_COLUMNS = new Set<string>(['code', 'name', 'sector'] satisfies RankingColumnId[]);
 
-const CELLS: Record<RankingColumnId, (row: RankingRow) => ReactNode> = {
+const CELLS: Record<RankingColumnId, (row: RankingTableRow) => ReactNode> = {
   rank: (r) => <span className="text-fg-muted">{r.rank}</span>,
   code: (r) => (
     <Link to="/stock/$code" params={{ code: r.code }} className="font-mono text-accent hover:underline">
@@ -45,6 +46,20 @@ const CELLS: Record<RankingColumnId, (row: RankingRow) => ReactNode> = {
   per: (r) => <span className="font-mono text-fg-muted">{formatPer(r.per)}</span>,
   pbr: (r) => <span className="font-mono text-fg-muted">{formatPbr(r.pbr)}</span>,
   score: (r) => <StrategyScoreBadge score={r.strategyScore.score} reason={r.strategyScore.reason} />,
+  latestPrice: (r) => <span className="font-mono">{formatPrice(r.quote?.price)}</span>,
+  change: (r) => (
+    <span className="whitespace-nowrap">
+      <span className="font-mono">{formatPercent(r.quote?.change)}</span>
+      {r.quote?.suspectedSplit && (
+        <span className={`ml-1 rounded px-1 text-xs ${TONE_BADGE.fair}`}>{t('suspectedSplit')}</span>
+      )}
+    </span>
+  ),
+  latestPer: (r) => <span className="font-mono">{formatPer(r.quote?.per)}</span>,
+  latestPbr: (r) => <span className="font-mono">{formatPbr(r.quote?.pbr)}</span>,
+  dividendYield: (r) => <span className="font-mono">{formatPercent(r.quote?.dividendYield)}</span>,
+  latestScore: (r) =>
+    r.latestScore ? <StrategyScoreBadge score={r.latestScore.score} reason={r.latestScore.reason} /> : EMPTY_VALUE,
 };
 
 export function RankingTable({ table }: { table: RankingTableInstance }) {

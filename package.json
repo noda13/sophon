@@ -12,7 +12,9 @@
     "build": "vite build",
     "type-check": "tsc -b",
     "test": "vitest run",
-    "collect": "tsx src/collector/cli.ts"
+    "collect": "tsx src/collector/cli.ts",
+    "collect:local": "tsx --env-file=.env src/collector/cli.ts",
+    "quotes": "tsx src/collector/quotes-cli.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.148",

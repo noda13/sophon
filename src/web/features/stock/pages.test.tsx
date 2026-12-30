@@ -273,6 +273,97 @@ const performanceFile: PerformanceFile = {
   ],
 };
 
+describe('/stock の RSS 株価', () => {
+  const serve = (latestPriceDate: string) =>
+    server.use(
+      http.get('*/data/stock/ranking-composite.json', () =>
+        HttpResponse.json(composite.map((r) => ({ ...r, priceDate: '2026-10-02' }))),
+      ),
+      http.get('*/data/stock/latest.json', () =>
+        HttpResponse.json({
+          importedAt: '2026-12-25T00:00:00Z',
+          priceDate: latestPriceDate,
+          quotes: {
+            [composite[0]!.code]: {
+              price: 1234,
+              quotedOn: '2026-12-25',
+              change: 0.6,
+              per: null,
+              pbr: null,
+              dividendYield: null,
+              scores: null,
+              suspectedSplit: true,
+            },
+          },
+        }),
+      ),
+    );
+
+  it('株価基準日が同じなら列と注記、分割の疑いを出す', async () => {
+    serve('2026-10-02');
+    renderAt('/stock');
+    expect(await screen.findByRole('button', { name: /最新スコア/ })).toBeTruthy();
+    expect(screen.getByText('1,234円')).toBeTruthy();
+    expect(screen.getByText('分割の疑い')).toBeTruthy();
+    expect(screen.getByText('RSS 株価 2026-12-25（1 銘柄）')).toBeTruthy();
+    expect(screen.getByText(/上位 20 銘柄を合わせた範囲だけ/)).toBeTruthy();
+  });
+
+  it('株価基準日が違えば取り直しを促し、列を出さない', async () => {
+    serve('2026-09-25');
+    renderAt('/stock');
+    expect(await screen.findByText(/RSS の株価を取り直してください/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /最新スコア/ })).toBeNull();
+  });
+});
+
+describe('/stock の RSS 株価の読み込み', () => {
+  const quote = (quotedOn: string | null) => ({
+    price: 100,
+    quotedOn,
+    change: null,
+    per: null,
+    pbr: null,
+    dividendYield: null,
+    scores: null,
+    suspectedSplit: false,
+  });
+
+  it('株価の日付が混ざれば範囲を出す', async () => {
+    server.use(
+      http.get('*/data/stock/ranking-composite.json', () =>
+        HttpResponse.json(composite.map((r) => ({ ...r, priceDate: '2026-10-02' }))),
+      ),
+      http.get('*/data/stock/latest.json', () =>
+        HttpResponse.json({
+          importedAt: '2026-12-25T00:00:00Z',
+          priceDate: '2026-10-02',
+          quotes: { '9990': quote('2026-12-25'), '9991': quote('2026-12-24'), '9992': quote(null) },
+        }),
+      ),
+    );
+    renderAt('/stock?sort=latestScore');
+    expect(await screen.findByText('RSS 株価 2026-12-24〜2026-12-25（3 銘柄）')).toBeTruthy();
+  });
+
+  it('壊れていれば取り込み直しを促す', async () => {
+    server.use(
+      http.get('*/data/stock/ranking-composite.json', () =>
+        HttpResponse.json(composite.map((r) => ({ ...r, priceDate: '2026-10-02' }))),
+      ),
+      http.get('*/data/stock/latest.json', () => new HttpResponse('{', { status: 200 })),
+    );
+    renderAt('/stock');
+    expect(await screen.findByText(/読み込めませんでした。pnpm quotes import/)).toBeTruthy();
+  });
+
+  it('404 なら何も出さずにページを出す', async () => {
+    renderAt('/stock?sort=latestScore');
+    expect((await screen.findAllByRole('row')).length).toBeGreaterThan(1);
+    expect(screen.queryByText(/pnpm quotes import/)).toBeNull();
+  });
+});
+
 describe('/stock の成績推移', () => {
   it('成績データがあればランキングの下にグラフと最新の騰落率を出す', async () => {
     server.use(http.get('*/data/stock/performance.json', () => HttpResponse.json(performanceFile)));
