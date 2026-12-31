@@ -185,7 +185,7 @@ MARKET SPEED II RSS が動く Windows の Excel で使う。
 
 初回の準備は次のとおり。
 
-1. Node 26 以上を入れ、`npm i -g pnpm@10.33.4` を実行する
+1. Node 26 以上を入れ、`npm i -g pnpm@12.31.0` を実行する
 2. このリポジトリを clone し、`pnpm install` を実行する
 3. リポジトリ直下の `.env` に `JQUANTS_API_KEY` を書く。`SOPHON_DATA_DIR` は書かない（`collect:local` は `.env` を読むが `quotes` は読まないので、出力先が食い違う）
 4. 別の端末の成績推移を引き継ぐときは、その端末の `data/stock/` を `data/stock/` にコピーする。Mac に退避した `data/stock-published-20261230/stock/` があれば、その中身を使う
