@@ -1,0 +1,97 @@
+{
+  "date": "2026-12-29",
+  "generatedAt": "2026-12-29T01:06:57.171Z",
+  "overviewJa": "本日、複数の深刻なセキュリティ脆弱性が報告され、緊急対応が求められています。CISAは実際に悪用が確認された3件の脆弱性をKEVカタログに追加し、サーバ管理者はiLOファームウェアのパッチ適用を急ぐ必要があります。また、Apache ActiveMQのWebSocket機能を悪用した未認証リモートコード実行や、HaloPSAのゼロデイ攻撃によるサービス停止など、広範な影響が懸念されています。これらの脆弱性はすべて高リスクと評価されており、速やかなパッチ適用と監視体制の強化が重要です。",
+  "sections": [
+    {
+      "category": "security",
+      "highlights": [
+        {
+          "title": "An attacker breached Ansible's automation code registry Galaxy via a zero-day on December 7; Galaxy has been offline since December 26 as Red Hat investigates (Lava)",
+          "summaryJa": "Ansible の公式コードレジストリ Galaxy が 12 月 7日にゼロデイ脆弱性を突かれ、攻撃者に侵害されました。Red Hat は調査のため 12 月 26日からサービスを停止しています。",
+          "url": "https://www.techmeme.com/261228/p21#a261228p21"
+        },
+        {
+          "title": "HaloPSA urges self-hosted users to go offline amid zero-day attacks",
+          "summaryJa": "自己ホスト型HaloPSAプラットフォームに未パッチの深刻な脆弱性が存在し、公開されたエクスプロイトコードによりゼロデイ攻撃が行われている。ユーザーは直ちにオフライン化とパッチ適用が求められる。",
+          "url": "https://www.bleepingcomputer.com/news/security/halopsa-urges-self-hosted-users-to-go-offline-amid-zero-day-attacks/"
+        },
+        {
+          "title": "CISA Adds Three Known Exploited Vulnerabilities to Catalog",
+          "summaryJa": "CISAは、CVE-2026-139968、CVE-2026-152654など、実際に悪用が確認された3件の脆弱性をKEVカタログに追加しました。これらは緊急対応が推奨される重要な脆弱性です。",
+          "url": "https://www.cisa.gov/news-events/alerts/2026/12/28/cisa-adds-three-known-exploited-vulnerabilities-catalog"
+        },
+        {
+          "title": "サーバ製品におけるiLOの脆弱性(CVE-2026-65206他)による影響について",
+          "summaryJa": "iLOファームウェアに複数の脆弱性（CVE-2026-65206等）が見つかり、DoSや認証回避のリスクがあります。サーバ管理者は速やかなパッチ適用が求められます。",
+          "url": "https://jvndb.jvn.jp/ja/contents/2026/JVNDB-2026-049941.html"
+        },
+        {
+          "title": "Critical Cacti Flaw Lets Attackers Create Admin Accounts Without Logging In on Some Nginx Setups",
+          "summaryJa": "Cactiのネットワーク監視ツールに、NginxがPHP‑FPMにリクエストを渡す際のチェック不足により、ログイン不要で管理者アカウントを作成できる重大な欠陥が発見されました。緊急の対策が必要です。",
+          "url": "https://thehackernews.com/2026/12/critical-cacti-flaw-lets-attackers.html"
+        },
+        {
+          "title": "Critical Apache ActiveMQ Flaw Allows Unauthenticated RCE on Brokers with WebSockets Enabled",
+          "summaryJa": "Apache ActiveMQ ClassicのWebSocketコネクタが有効な環境で、認証なしにリモートコード実行が可能な深刻な脆弱性が公開されました。5.19.13および6.4.1で修正が提供されています。",
+          "url": "https://thehackernews.com/2026/12/critical-apache-activemq-flaw-allows.html"
+        },
+        {
+          "title": "Halo Takes Its Entire Hosted PSA Platform Offline After a No-Login Exploit for HaloPSA Goes Public",
+          "summaryJa": "HaloPSAのホステッドプラットフォームが、ログイン不要のエクスプロイトによりコード実行が可能となり、全サービスがオフラインになりました。緊急のパッチ適用が求められています。",
+          "url": "https://thehackernews.com/2026/12/halo-takes-its-entire-hosted-psa.html"
+        },
+        {
+          "title": "マイクロソフトのMicrosoft 365 Copilot等の複数製品におけるヒープベースのバッファオーバーフローの脆弱性",
+          "summaryJa": "Microsoft Graphics コンポーネントにヒープベースのバッファオーバーフローが存在し、認証済み攻撃者がローカルでコードを実行できる可能性がある。",
+          "url": "https://jvndb.jvn.jp/ja/contents/2026/JVNDB-2026-049939.html"
+        }
+      ]
+    },
+    {
+      "category": "trend",
+      "highlights": [
+        {
+          "title": "The recovery of the Morris Worm's original source code, after 38 years",
+          "summaryJa": "38年ぶりにMorrisワームのオリジナルソースコードが復元されました。歴史的なコンピュータウイルスの研究に貢献する内容です。",
+          "url": "https://www.stratosphereips.org/blog/2026/12/26/hunting-for-the-worm"
+        },
+        {
+          "title": "Beyond the Git bottleneck: scaling Git on any server",
+          "summaryJa": "Gitのパフォーマンスボトルネックを解消し、サーバ上で大規模にスケールさせる手法が紹介されました。開発者向けのインフラ最適化情報です。",
+          "url": "https://www.source.dev/journal/beyond-the-git-bottleneck"
+        },
+        {
+          "title": "DAGで省いた矢印は強い仮定になる。調整集合が依存する仮定をJavaScript約70行で列挙する",
+          "summaryJa": "DAG で描かれなかった矢印は強い因果仮定を意味し、調整集合の妥当性に影響します。約 70 行の JavaScript で、調整集合の算出と仮定の検証を行うツールを実装しています。",
+          "url": "https://zenn.dev/nobby_chemist/articles/1f31d4e8654f8b"
+        }
+      ]
+    },
+    {
+      "category": "ai",
+      "highlights": [
+        {
+          "title": "Show HN: Stem Fission, a new music source separation model",
+          "summaryJa": "Stem Fissionという新しい音楽ソース分離モデルが発表され、ボーカルやドラムなどを自動で分離できるようになりました。音楽制作や分析に活用できる技術です。",
+          "url": "https://github.com/facebookresearch/stem-fission"
+        },
+        {
+          "title": "Fraude – Anthropic Wall of Shame",
+          "summaryJa": "Anthropicのモデルに関する不正利用や問題点をまとめた「Fraude – Anthropic Wall of Shame」が公開され、AIの倫理的課題を指摘しています。AIコミュニティで議論が広がっています。",
+          "url": "https://edison-land.github.io/fraude/?lang=en"
+        },
+        {
+          "title": "Time to DeClaude",
+          "summaryJa": "「Time to DeClaude」はClaudeモデルの出力を検出・解析するツールで、AI生成コンテンツの識別を支援します。AIの透明性向上を目的としています。",
+          "url": "https://de-claude.net/"
+        },
+        {
+          "title": "OWASP LLM v2.0 and NIST AI 600-1 vendor procurement kit and CLI",
+          "summaryJa": "OWASP が LLM 用の第2版チェックリストと NIST AI 600‑1 に基づくベンダー調達キットを公開し、CLI ツールも提供しました。AI システムの安全な導入を支援することが目的です。",
+          "url": "https://github.com/Aligned-Institute/owasp-llm-procurement-checklist"
+        }
+      ]
+    }
+  ]
+}
